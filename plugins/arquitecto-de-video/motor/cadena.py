@@ -3,7 +3,7 @@
 #   python cadena.py "<proyecto>" revisar   evaluar → terminado → escuchar (sin transcribir) → ficha     (no toca videos;
 #                                           escribe sus informes)
 #   python cadena.py "<proyecto>" escuchar  escuchar completo (transcribe la mezcla: tarda)                  (solo lee)
-#   python cadena.py "<proyecto>" final     terminar → vertical → evaluar → terminado → escuchar → ficha    (arma la versión)
+#   python cadena.py "<proyecto>" final     terminar → vertical → evaluar → terminado → escuchar → ficha    (arma la versión; si falta la imagen armada o la receta es más nueva, corre antes armar.py)
 #   python cadena.py "<proyecto>" shorts    vertical → terminado → ficha                                    (arma los Shorts)
 # Deja trabajo\cadenas\<ID>_<etapa>_<fecha>.log (todo) y .md (el resumen). No pisa nada: cada corrida tiene su nombre.
 import re, subprocess, sys
@@ -30,7 +30,7 @@ ETAPAS = {
 CLAVE = re.compile(r"^(LISTO|AVISO|ERROR|NO SE FIRMA|\*\*S[ÍI]|\*\*NO|PRUEBA|Nota|nota|Clase|clase|\*\*Se entiende|\| \d+ \|.*\| [✗?] \||"
                    r"\| \d+:\d\d|.*estado\"|.*cambió mientras)")
 # los pasos de armado se detienen si fallan; los de revisión siguen (un NO de terminado es información, no un error)
-ARMA = {"terminar", "vertical"}
+ARMA = {"armar", "terminar", "vertical"}
 
 
 def main():
@@ -50,13 +50,27 @@ def main():
     marca = datetime.now().strftime("%Y%m%d-%H%M%S")
     log = dest / f"{pr.base_nombre}_{a[1]}_{marca}.log"
     res = [f"# {pr.base_nombre} · {a[1]} · {datetime.now():%Y-%m-%d %H:%M}", ""]
+    pasos = list(ETAPAS[a[1]])
+    # 0.16.1: en un proyecto nuevo todavia no existe la imagen armada; antes "final" fallaba al instante
+    solo = pr.tmp / "solo_video.mp4"
+    if a[1] == "final" and not solo.exists():
+        pasos.insert(0, ("armar", ["armar.py", "{P}"]))
+        res.append("- no habia imagen armada (solo_video.mp4): se corre armar.py antes de terminar")
+    elif a[1] == "final" and pr.receta.exists() and pr.receta.stat().st_mtime > solo.stat().st_mtime:
+        # 0.16.1 (opcion A de Patricio, 28-11): si la receta cambio despues del armado, se vuelve a armar
+        pasos.insert(0, ("armar", ["armar.py", "{P}"]))
+        res.append("- la receta es mas nueva que la imagen armada: se vuelve a correr armar.py")
+    # 0.16.1: WhisperX necesita nltk; en este PC solo funciona con la copia del estudio
+    entorno = {**__import__("os").environ, "PYTHONUTF8": "1"}
+    if "NLTK_DATA" not in entorno and (ESTUDIO / "nltk_data").exists():
+        entorno["NLTK_DATA"] = str(ESTUDIO / "nltk_data")
     with open(log, "w", encoding="utf-8") as L:
-        for nombre, args in ETAPAS[a[1]]:
+        for nombre, args in pasos:
             args = [x.replace("{P}", str(pdir)).replace("{CS}", str(cs)) for x in args]
             ini = datetime.now()
             L.write(f"\n===== {nombre}: {' '.join(args)}\n"); L.flush()
             r = subprocess.run([sys.executable, *args], cwd=AQUI, capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", env={**__import__("os").environ, "PYTHONUTF8": "1"})
+                               errors="replace", env=entorno)
             salida = (r.stdout or "") + (r.stderr or "")
             L.write(salida); L.flush()
             seg = (datetime.now() - ini).seconds

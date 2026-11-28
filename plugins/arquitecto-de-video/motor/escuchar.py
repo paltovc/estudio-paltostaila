@@ -13,6 +13,10 @@ import csv, difflib, json, math, shutil, subprocess, sys, wave
 from pathlib import Path
 import numpy as np
 import os
+# 0.16.1: WhisperX necesita nltk; en este PC solo funciona con la copia del estudio (tambien si se corre escuchar.py directo)
+_nl = Path.home() / "EstudioPaltostaila" / "nltk_data"
+if "NLTK_DATA" not in os.environ and _nl.exists():
+    os.environ["NLTK_DATA"] = str(_nl)
 from estudio import Proyecto, FFMPEG, SIN_METADATOS, palabras, norm, mmss, huella, nombre_libre, duracion_medio
 
 try:
@@ -81,11 +85,11 @@ def se_entiende(wav_mono16, trabajo, cues):
     out = trabajo / "whisperx"
     out.mkdir(exist_ok=True)
     print(f"transcribiendo la mezcla final con {modelo} (tarda unos 2 a 3 minutos por minuto de audio)...", flush=True)
+    js = out / (wav_mono16.stem + ".json")
+    js.unlink(missing_ok=True)          # 0.16.1: se borra el resultado viejo ANTES de transcribir (antes se borraba el nuevo)
     r = subprocess.run([exe, str(wav_mono16), "--language", WX["idioma"], "--model", modelo, "--compute_type", WX["compute_type"],
                         "--device", "cpu", "--output_format", "json", "--output_dir", str(out)], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
-    js = out / (wav_mono16.stem + ".json")
-    js.unlink(missing_ok=True)
     if r.returncode or not js.exists():
         return None, "WhisperX falló: no se pudo comprobar si se entiende"
     oido = [t for s in json.loads(js.read_text(encoding="utf-8"))["segments"] for w in s["text"].split() for t in norm(w)]
