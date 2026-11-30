@@ -1,6 +1,6 @@
 ---
 name: instalar-estudio
-description: Instala o actualiza el Estudio Paltostaila en un computador Windows vinculado (motor de scripts, ffmpeg, Python, Pillow, edge-tts, yt-dlp, banco de sonidos CC0 y, si se pide, WhisperX) y verifica que todo funcione. Usar cuando se diga "instalar el estudio", "preparar mi computador para los videos", "actualizar el motor", o cuando el arquitecto detecte que falta el motor o está desactualizado.
+description: Instala o actualiza el Estudio Paltostaila en un computador Windows vinculado (motor de scripts, ffmpeg, Python, Pillow, edge-tts, yt-dlp, banco de sonidos CC0 y, si se pide, WhisperX) y verifica que todo funcione. Usar cuando se diga "instalar el estudio", "preparar mi computador para los videos", "actualizar el motor", "instala la imagen local", "instala Remotion con Skia" (herramientas opcionales guardadas como receta), o cuando el arquitecto detecte que falta el motor o está desactualizado.
 ---
 
 # Instalar o actualizar el estudio
@@ -27,7 +27,20 @@ Destino en el PC: `%USERPROFILE%\EstudioPaltostaila\` con `motor\`, `sonidos\`, 
 9. Informar: qué quedó instalado, qué versión del motor, si falta WhisperX y si hay clave de YouTube.
 
 ## Herramientas de terceros (fuera del motor)
-Esta skill instala solo el motor del estudio y sus dependencias. Para cualquier otra herramienta (un repositorio de GitHub, un generador local, una app web), primero el veredicto de `arquitecto-de-video/references/integrar-herramientas.md` y después su **lista segura**: diagnóstico solo de lectura (incluida la tarjeta gráfica), plan con un sí, carpeta propia en `EstudioPaltostaila\herramientas\<nombre>`, versiones fijas, solo en `127.0.0.1`, claves en `claves\`, nada de pago sin confirmar, `LEEME.md` con iniciar/detener/desinstalar y registro de licencias. Ya instalado aparte, antes de la lista segura: `%USERPROFILE%\EstudioPaltostaila\imagen_local\` (Z-Image-Turbo, OpenVINO INT4, 16-11-2026; ver su `LEEME.md` y su fila en `licencias\registro.md`).
+Esta skill instala solo el motor del estudio y sus dependencias. Para cualquier otra herramienta (un repositorio de GitHub, un generador local, una app web), primero el veredicto de `arquitecto-de-video/references/integrar-herramientas.md` y después su **lista segura**: diagnóstico solo de lectura (incluida la tarjeta gráfica), plan con un sí, carpeta propia en `EstudioPaltostaila\herramientas\<nombre>`, versiones fijas, solo en `127.0.0.1`, claves en `claves\`, nada de pago sin confirmar, `LEEME.md` con iniciar/detener/desinstalar y registro de licencias. Las herramientas que ya se probaron y se retiraron quedan guardadas como receta (sección siguiente).
+
+## Herramientas opcionales guardadas como receta (0.16.2)
+Se retiraron del PC de Patricio el 30-11-2026 para liberar espacio. La receta de cada una está en `${CLAUDE_PLUGIN_ROOT}/herramientas/<nombre>/` e incluye versiones fijas, código, licencias, `LEEME.md` e `instalar.cmd`. Lo pesado (modelo o paquetes de npm) se vuelve a descargar al instalar. Solo se instalan si la persona lo pide:
+
+1. **Revisar el equipo** (solo lectura). Desde el motor, `python equipo.py` dice si hay NVIDIA o solo Intel. Para `imagen_local`, revisar además la memoria: necesita entre 8 y 9 GB libres.
+2. **Explicar y pedir el sí.** Decir qué se descarga, cuánto pesa (tabla de abajo) y cómo anduvo en un equipo parecido. Pedir un sí.
+3. **Instalar.** Con el sí, copiar la carpeta de la receta a `%USERPROFILE%\EstudioPaltostaila\<nombre>\` (todo es texto; `instalar.cmd` va con saltos de línea CRLF y sin BOM). Después ejecutar su `instalar.cmd` **en una ventana visible**: `Start-Process cmd -ArgumentList '/c', '"%USERPROFILE%\EstudioPaltostaila\<nombre>\instalar.cmd"'`.
+4. **Probar y registrar.** Probar como dice su `LEEME.md` y cambiar su fila en `licencias\registro.md` de «retirada» a «en uso».
+
+| Carpeta | Para qué | Descarga | Equipo |
+|---|---|---|---|
+| `imagen_local` (Z-Image-Turbo INT4 en OpenVINO) | Imágenes sin internet ni créditos | ~18 GB (modelo ~16,8 GB + entorno ~1,3 GB); Python 3.12 | Hecha para Intel. En el PC de Patricio (Intel Iris Xe) resultó demasiado lenta: 512 px en 76 s más 2 min de carga con la gráfica, 1024 px en 22 min con el procesador, y falló a 1024 px con la gráfica. Con NVIDIA funciona, pero sin usar la tarjeta: antes de instalarla en un equipo así, proponer adaptarla a la versión original del modelo (otra instalación, con su sí). Antes de usar una imagen en un video publicado, leer la ficha de Tongyi-MAI |
+| `remotion_skia` (Remotion 4.0.542 + Skia) | Efectos píxel a píxel (shaders) | ~1,3 GB de npm; Node | Funciona en cualquier PC con Node. No llegó a usarse en un video: el motor ya hace VHS, grano, brillo y looks, y `remotion\` cubre los gráficos animados |
 
 ## Notas
 
