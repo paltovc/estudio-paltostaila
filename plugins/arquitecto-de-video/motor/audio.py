@@ -106,9 +106,28 @@ def volume_db(v):
     return f"{float(v):.1f}dB"
 
 
+def duracion(p):
+    """Largo en segundos leyendo la cabecera con ffmpeg (sin ffprobe)."""
+    r = subprocess.run([FFMPEG, "-i", str(p)], capture_output=True, text=True, errors="ignore")
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr)
+    if not m:
+        sys.exit(f"No pude leer la duracion de {p}")
+    h, mi, se = m.groups()
+    return int(h) * 3600 + int(mi) * 60 + float(se)
+
+
+TOPE_TEMPORAL = 2 * 1024 ** 3  # 2 GB: un wav temporal mas grande es un error
+
+
 def mezclar(voz, musica, salida, volumen=-20, ducking=True, desde=0.0):
+    # 0.16.2: amix duraba lo de la entrada mas larga y la musica en bucle no termina
+    # (FIN-005 genero 83,5 GB). Ahora: duration=first + -t al largo de la voz + tope.
+    largo = duracion(voz)
+    filtro = filtro_musica(0, 1, volumen, ducking).replace("amix=inputs=2:", "amix=inputs=2:duration=first:")
     run([FFMPEG, "-v", "error", "-y", "-i", voz, "-stream_loop", -1, "-ss", f"{desde:.3f}", "-i", musica, "-filter_complex",
-         filtro_musica(0, 1, volumen, ducking), "-map", "[mezcla]", "-shortest", "-ar", 48000, *SIN_METADATOS, salida])
+         filtro, "-map", "[mezcla]", "-t", f"{largo:.3f}", "-fs", TOPE_TEMPORAL, "-ar", 48000, *SIN_METADATOS, salida])
+    if Path(salida).stat().st_size > TOPE_TEMPORAL:
+        sys.exit(f"ALTO: {salida} llego al tope de 2 GB; la mezcla salio mal (borrar ese archivo), revisar antes de seguir")
     return salida
 
 
