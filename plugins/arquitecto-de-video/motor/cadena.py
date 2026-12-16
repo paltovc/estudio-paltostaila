@@ -43,7 +43,7 @@ def main():
         sys.exit(f"No encuentro proyecto.json en {pdir}")
     sys.path.insert(0, str(AQUI))
     sys.argv = [sys.argv[0], str(pdir)]
-    from estudio import Proyecto, armado_viejo, clips_pendientes
+    from estudio import Proyecto, armado_viejo, clips_pendientes, manifiesto
     pr = Proyecto(pdir)
     cs = pr.salida / f"{pr.base_nombre}_con-subtitulos.mp4"
     ya = [q.name for q in (cs, pr.salida / f"{pr.base_nombre}_youtube.mp4") if q.exists()]
@@ -63,8 +63,9 @@ def main():
     elif a[1] == "final":
         # 0.16.4: se compara por huella (receta, imágenes y parte visual de proyecto.json) y por los clips, no por fecha
         viejo = armado_viejo(pr)
+        # un armado de grabado.py no se rehace con armar.py (lo pisaría): armado_viejo lo da por bueno
         motivo = ("no guardó huellas (motor anterior)" if viejo is None else
-                  "; ".join(viejo + [f"clip de la escena {n}: {e}" for n, _, e in clips_pendientes(pr)[1]]))
+                  "; ".join(viejo + [f"clip de la escena {n}: {e}" for n, _, e in ([] if (manifiesto(pr) or {}).get("origen") == "grabado.py" else clips_pendientes(pr)[1])]))
         if motivo:
             pasos.insert(0, ("armar", ["armar.py", "{P}"]))
             res.append(f"- la imagen armada no está al día ({motivo[:300]}): se vuelve a correr armar.py")

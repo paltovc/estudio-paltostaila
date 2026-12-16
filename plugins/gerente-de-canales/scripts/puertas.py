@@ -234,6 +234,19 @@ def pareja_del_largo(archivo):
     return set()
 
 
+def mismo_origen(archivo, hermano):
+    """0.2.3: el par _youtube / _con-subtitulos solo comparte juicio si el sello de terminar.py (<base>_origen.json) trae la
+    huella actual de los dos. Si uno se rehízo o se tocó por separado, ya no calza y necesita su propio sha256."""
+    base = re.sub(r"_(youtube|con-subtitulos)$", "", archivo.stem, flags=re.I)
+    try:
+        d = leer_json(archivo.with_name(f"{base}_origen.json")) or {}
+        f = {str(k).lower(): v for k, v in (d.get("finales") or {}).items()}
+        return all((archivo.parent / n).is_file() and f.get(n.lower()) == huella(archivo.parent / n)
+                   for n in (archivo.name, hermano))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def revisar_juicio(pdir, version, archivo, sellados=None):
     """Último juicio del agente juez para la versión (juicio_<v>.md o juicio_<v>_N.md, en la carpeta de publicación del
     proyecto o en 08_PUBLICAR; manda el más reciente). Devuelve (veredicto, detalle, vale_para_este_video, de_otro_video).
@@ -265,7 +278,7 @@ def revisar_juicio(pdir, version, archivo, sellados=None):
         for s in sha:
             hermano = next((n for n, h in (sellados or {}).items()
                             if n.lower() in pareja and isinstance(h, str) and h.startswith(s)), None)
-            if hermano:
+            if hermano and mismo_origen(archivo, hermano):
                 return v, det + (f" (sha256 {s[:8]} = {hermano}, el mismo largo de la misma corrida de "
                                  "terminado.py)"), True, False
         citados = ", ".join(s[:8] for s in sha)

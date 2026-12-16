@@ -669,7 +669,14 @@ for _q, _que in ((_BOR, "un borrador sellado"), (_SH, "un Short sellado")):
     check(f"N1: un juicio con el sha256 de {_que} no abre el largo", c == 1 and "revisó otro video" in out, out)
 JU2.write_text(f"APROBADO\nsha256: {_h(_CS)}\n", encoding="utf-8")
 c, out = correr("puertas.py", P2, "--pieza", "largo")
-check("N1: el sha256 del par _con-subtitulos del mismo largo (misma corrida) abre el _youtube",
+check("0.2.3: sin sello de origen que calce, el sha256 del par no abre el _youtube", c == 1 and "revisó otro video" in out, out)
+_OR = P2 / "07_RENDER" / "LAN-001_v3_origen.json"
+_OR.write_text(json.dumps({"finales": {V2.name: "0" * 64, _CS.name: _h(_CS)}}), encoding="utf-8")
+c, out = correr("puertas.py", P2, "--pieza", "largo")
+check("0.2.3: si el _youtube cambió después del sello, el sha256 del par no lo abre", c == 1 and "revisó otro video" in out, out)
+_OR.write_text(json.dumps({"finales": {V2.name: _h(V2), _CS.name: _h(_CS)}}), encoding="utf-8")
+c, out = correr("puertas.py", P2, "--pieza", "largo")
+check("N1: el sha256 del par _con-subtitulos del mismo largo (mismo sello) abre el _youtube",
       c == 0 and f"{_CS.name}, el mismo largo" in out, out)
 JU2.write_text(f"APROBADO\nsha256: {_h(V2)}\n", encoding="utf-8")
 check("N1: un juicio con solo el sha256 del largo no abre su Short (el Short necesita su propio sha256)",

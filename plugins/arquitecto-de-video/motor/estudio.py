@@ -424,7 +424,7 @@ def armado_viejo(pr, video="solo_video.mp4"):
     """Qué cambió desde que se armó el video: lista de textos (vacía = al día) o None si el armado no guardó huellas
     (motor anterior al 0.16.4) y no se puede comprobar."""
     ahora = fuentes_armado(pr)
-    if ahora is None:
+    if ahora is None or (manifiesto(pr, video) or {}).get("origen") == "grabado.py":     # persona a cámara: no sale de la receta
         return []
     antes = (manifiesto(pr, video) or {}).get("fuentes")
     if not antes:
@@ -437,7 +437,24 @@ def armado_viejo(pr, video="solo_video.mp4"):
     for n, h in ahora["imagenes"].items():
         if antes["imagenes"].get(n) != h:
             cambios.append(f"imagen {n}: " + ("nueva" if n not in antes["imagenes"] else "ya no está" if h is None else "cambió"))
+    for n, u in (manifiesto(pr, video).get("clips") or {}).items():       # los nuevos o cambiados los ve clips_pendientes
+        if not (pr.clips / u["archivo"]).exists():
+            cambios.append(f"clip de la escena {n}: ya no está")
     return cambios
+
+
+def exigir_armado_al_dia(pr, video="solo_video.mp4", con_huellas=True):
+    """Detiene el paso si el video armado quedó viejo. Sin huellas (motor anterior al 0.16.4) también se detiene, salvo
+    con_huellas=False (pasos que no usan la imagen de nuevo), que solo avisa. --forzar sigue igual, con aviso."""
+    viejo = armado_viejo(pr, video)
+    if viejo == []:
+        return
+    motivo = ("no guardó huellas de sus imágenes (motor anterior al 0.16.4): no se sabe si está al día" if viejo is None
+              else "quedó viejo:\n" + "\n".join(f"   {c}" for c in viejo))
+    if "--forzar" in sys.argv or (viejo is None and not con_huellas):
+        print(f"AVISO: {video} {motivo}", flush=True)
+    else:
+        sys.exit(f"ALTO: el video armado {motivo}\nVuelve a correr armar.py. Para seguir igual: --forzar")
 
 
 def nombre_libre(p):
