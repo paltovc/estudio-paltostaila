@@ -93,6 +93,8 @@ for _q in sorted(AQUI.glob("*.py")):
         if _ultimo(_c) == "*SIN_METADATOS" and not _sigue.startswith("+") and not _asignada:
             _sin.append(f"{_q.name}:{_s.count(chr(10), 0, _i) + 1} (la lista va DESPUÉS de la salida: ffmpeg la ignora)")
             continue
+        if _plano == '[FFMPEG, "-i", str(p)]':      # solo lee la cabecera (audio.duracion): no escribe ningún archivo
+            continue
         if _q.name == "color.py" and _plano == '[FFMPEG, "-v", "error", "-y"]':   # fotograma(): solo imágenes de muestra
             continue
         if ("SIN_METADATOS" in _c or "salida_cod(" in _c or '"-f", "null"' in _plano or '"image2pipe"' in _c
@@ -292,6 +294,21 @@ linea = next((l for l in sal_armar.splitlines() if l.startswith("cuadros:")), ""
 if not linea.endswith("OK"):
     sys.exit(f"armar.py no dio los cuadros exactos con transiciones impares ({linea}). Carpeta conservada: {carpeta}")
 print("OK   armar.py: cuadros exactos con transiciones impares (" + linea + ")")
+# 0.16.4: el armado guarda huellas; si cambia una imagen o la parte visual de proyecto.json, terminar.py se niega
+from estudio import Proyecto as _Pr, armado_viejo as _av
+_p0 = _Pr(carpeta); assert _av(_p0) == [], _av(_p0)
+_im = _p0.imagenes / _p0.escenas()[0]["archivo"]; _ib = _im.read_bytes()
+with Image.open(_im) as _x:
+    _y = _x.convert("RGB").point(lambda v: 255 - v)
+_y.save(_im)
+assert any("cambió" in c for c in _av(_p0)), _av(_p0)
+paso_falla("quedó viejo", "terminar.py", str(carpeta))
+_im.write_bytes(_ib); assert _av(_p0) == [], _av(_p0)
+_pj = carpeta / "proyecto.json"; _pt = _pj.read_bytes(); _pd = json.loads(_pt.decode("utf-8"))
+_pd.setdefault("video", {})["crf"] = 23; _pj.write_text(json.dumps(_pd), encoding="utf-8")
+assert any("proyecto.json" in c for c in _av(_Pr(carpeta)))
+_pj.write_bytes(_pt); assert _av(_Pr(carpeta)) == []
+print("OK   armado viejo: se detecta si cambia una imagen o la parte visual de proyecto.json")
 paso("sonidos.py", str(carpeta))
 _cues = [q for q in (carpeta / "06_RECETA").glob("hoja_cues_*.csv") if "_anterior-" not in q.name]
 import csv as _csv

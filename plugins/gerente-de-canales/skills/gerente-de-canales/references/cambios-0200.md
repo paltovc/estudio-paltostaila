@@ -1,5 +1,7 @@
 # Gerente 0.2.0: modo lanzamiento por canal y varios canales
 
+> Cambió en el 0.2.3 (16-12-2026): el juicio del juez es obligatorio en los dos modos y siempre tiene que citar el sha256 del video. Donde abajo dice «posterior al video» o «si hay juicio», manda esta nota y `niveles-y-puertas.md`.
+
 Estado: **compila; pendiente de prueba en el PC**. Las comprobaciones nuevas están en `prueba_gerente.py`, pero todavía no se corrieron.
 
 ## 1. Modo lanzamiento por canal (decisión de Patricio, 15-11-2026)

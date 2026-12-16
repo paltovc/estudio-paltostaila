@@ -75,6 +75,12 @@ def _h(q):
 def sellar():       # lo que deja terminado.py del motor 0.14: la huella de cada video que revisó
     TERMJ.write_text(json.dumps({"base": "FIN-900_v1", "ok": True,
                                  "videos": {q.name: _h(q) for q in sorted(R7.glob("*.mp4"))}}), encoding="utf-8")
+    juzgar()
+
+
+def juzgar():       # 0.2.3: el juicio es obligatorio también sin modo lanzamiento y cita la huella de cada video
+    (P / "08_PUBLICAR" / "juicio_v1.md").write_text("OBSERVADO\n" + "".join(
+        f"sha256: {_h(q)}\n" for q in sorted(R7.glob("*.mp4"))) + "\n# Juicio\n", encoding="utf-8")
 
 
 def evaluar_falso(nota=8.2, clase="A", nota_short=7.2):     # lo que deja evaluar.py del motor 0.14: nota y huella del video evaluado
@@ -145,6 +151,13 @@ c, out = correr("puertas.py", P, "--pieza", "short1", "--red", "youtube")
 check("el Short sigue cerrado (no se aprobó)", c == 1 and "sin aprobación" in out, out)
 c, out = correr("puertas.py", P, "--pieza", "largo")
 check("puertas abiertas para el largo aprobado", c == 0 and "PUERTAS ABIERTAS" in out, out)
+_ju1 = P / "08_PUBLICAR" / "juicio_v1.md"; _t1 = _ju1.read_bytes(); _ju1.unlink()
+c, out = correr("puertas.py", P, "--pieza", "largo")
+check("0.2.3: sin modo lanzamiento, sin juicio también se cierra", c == 1 and "falta 08_PUBLICAR/juicio_v1.md" in out, out)
+_ju1.write_text("APROBADO\nsha256: " + "0" * 64 + "\n", encoding="utf-8")
+c, out = correr("puertas.py", P, "--pieza", "largo")
+check("0.2.3: un video distinto del que vio el juez no avanza", c == 1 and "revisó otro video" in out, out)
+_ju1.write_bytes(_t1)
 
 # cambios después de aprobar
 otro = json.loads(json.dumps(PUB)); otro["piezas"][0]["titulo"] = "Otro título"
@@ -682,12 +695,14 @@ check("N6: un juicio que no se puede decodificar cierra con «no se pudo leer el
 JU2.write_text("APROBADO\n", encoding="utf-8")
 os.utime(JU2, (V2.stat().st_mtime - 60, V2.stat().st_mtime - 60))
 c, out = correr("puertas.py", P2, "--pieza", "largo")
-check("B3: sin sha256, un juicio anterior al video no vale en modo lanzamiento (criterio de fecha)",
-      c == 1 and "es anterior a" in out, out)
+check("0.2.3: un juicio sin sha256 no vale (anterior al video)", c == 1 and "no cita el sha256" in out, out)
+os.utime(JU2, (V2.stat().st_mtime + 60, V2.stat().st_mtime + 60))
+c, out = correr("puertas.py", P2, "--pieza", "largo")
+check("0.2.3: un juicio sin sha256 tampoco vale aunque sea posterior al video", c == 1 and "no cita el sha256" in out, out)
 JU2.write_text("RECHAZADO\n", encoding="utf-8")
 c, out = correr("puertas.py", P2, "--pieza", "largo")
 check("un juicio RECHAZADO cierra las puertas", c == 1 and "juicio_v3.md: RECHAZADO" in out, out)
-(P2 / "08_PUBLICAR" / "juicio_v3_2.md").write_text("APROBADO\n", encoding="utf-8")
+(P2 / "08_PUBLICAR" / "juicio_v3_2.md").write_text(f"APROBADO\nsha256: {_h(V2)}\n", encoding="utf-8")
 os.utime(JU2, (time.time() - 60, time.time() - 60))
 c, out = correr("puertas.py", P2, "--pieza", "largo")
 check("manda el juicio más reciente (juicio_v3_2.md APROBADO)", c == 0, out)

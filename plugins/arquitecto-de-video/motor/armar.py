@@ -6,7 +6,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 import json
 from datetime import datetime
-from estudio import Proyecto, FFMPEG, FFPROBE, run, duracion_medio
+from estudio import Proyecto, FFMPEG, FFPROBE, run, duracion_medio, fuentes_armado
 import transiciones
 try:
     from estudio import SIN_METADATOS          # T1: las entregas salen sin GPS, celular ni fecha del original
@@ -153,6 +153,7 @@ def main():
     PZ.mkdir(parents=True, exist_ok=True)
     for viejo in PZ.glob("*.mp4"):
         viejo.unlink()
+    fuentes = fuentes_armado(pr)     # 0.16.4: antes de armar; si algo cambia a mitad de camino, queda como viejo
     lista = tomas()
     trabajos = []
     for i, s in enumerate(lista):
@@ -179,7 +180,7 @@ def main():
                                   "dura_s": round((s["b"] - s["a"]) / FPS, 3)}
     (salida.with_suffix(".json")).write_text(json.dumps(
         {"video": salida.name, "fecha": datetime.now().isoformat(timespec="seconds"), "hasta": HASTA,
-         "receta": pr.receta.name, "clips": clips}, ensure_ascii=False, indent=1), encoding="utf-8")
+         "receta": pr.receta.name, "clips": clips, "fuentes": fuentes}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"clips de Flow dentro del video: {len(clips)} -> " + (", ".join(f"escena {k}" for k in clips) or "ninguno"), flush=True)
     print("LISTO", salida, flush=True)
 

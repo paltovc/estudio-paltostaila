@@ -1,6 +1,6 @@
 {
   "name": "gerente-de-canales",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Gerente de varios canales en paralelo del Estudio Palto Style: estrategia al abrir un canal, calendario conjunto y por canal según mercados e idiomas, modo lanzamiento de los primeros 10 videos, publicación aprobada en YouTube (API propia), TikTok e Instagram (Metricool o a mano), métricas con retención en tres problemas, avance hacia la monetización y vigilancia mensual de políticas. Trabaja junto al plugin arquitecto-de-video, que produce los videos.",
   "author": {
     "name": "Estudio Paltostaila"

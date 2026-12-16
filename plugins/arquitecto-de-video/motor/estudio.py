@@ -404,6 +404,42 @@ def clips_pendientes(pr, video="solo_video.mp4"):
     return m, pend
 
 
+# 0.16.4: lo que decide cómo se ve el armado. Si cambia después de armar, el video armado quedó viejo.
+CLAVES_VISUALES = ("video", "planos", "planos_sobre_clip", "movimientos", "transiciones", "escenas_capitulo", "alias_clips")
+
+
+def fuentes_armado(pr):
+    """Huellas de la receta, de las secciones visuales de proyecto.json y de cada imagen que usa la receta.
+    Los clips se comparan aparte (clips_pendientes). No cubre cambios del motor ni de recursos externos."""
+    import hashlib
+    if not pr.receta.exists():          # material grabado: no hay receta de escenas
+        return None
+    visual = json.dumps({k: pr.cfg.get(k) for k in CLAVES_VISUALES}, sort_keys=True, ensure_ascii=False)
+    nombres = sorted({r["archivo"] for r in pr.escenas()})
+    return {"receta": huella(pr.receta), "proyecto": hashlib.sha256(visual.encode("utf-8")).hexdigest(),
+            "imagenes": {n: huella(pr.imagenes / n) if (pr.imagenes / n).is_file() else None for n in nombres}}
+
+
+def armado_viejo(pr, video="solo_video.mp4"):
+    """Qué cambió desde que se armó el video: lista de textos (vacía = al día) o None si el armado no guardó huellas
+    (motor anterior al 0.16.4) y no se puede comprobar."""
+    ahora = fuentes_armado(pr)
+    if ahora is None:
+        return []
+    antes = (manifiesto(pr, video) or {}).get("fuentes")
+    if not antes:
+        return None
+    cambios = []
+    if antes["receta"] != ahora["receta"]:
+        cambios.append("cambió la receta")
+    if antes["proyecto"] != ahora["proyecto"]:
+        cambios.append("cambió la parte visual de proyecto.json (planos, movimientos, transiciones o video)")
+    for n, h in ahora["imagenes"].items():
+        if antes["imagenes"].get(n) != h:
+            cambios.append(f"imagen {n}: " + ("nueva" if n not in antes["imagenes"] else "ya no está" if h is None else "cambió"))
+    return cambios
+
+
 def nombre_libre(p):
     """Devuelve la misma ruta si no existe; si existe, la siguiente libre (_2, _3...). Nunca se pisa una entrega."""
     p = Path(p)

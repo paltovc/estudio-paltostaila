@@ -8,7 +8,7 @@
 # 07_RENDER\<ID>_<versión>_origen.json con la huella del armado del que salieron (terminado.py lo comprueba, punto 14).
 import json, os, re, sys
 from pathlib import Path
-from estudio import Proyecto, FFMPEG, run, palabras, buscar, cues, ts, mmss, clips_pendientes, apartar_anterior, escribir_entrega
+from estudio import Proyecto, FFMPEG, run, palabras, buscar, cues, ts, mmss, clips_pendientes, armado_viejo, apartar_anterior, escribir_entrega
 import vivo
 try:
     from estudio import SIN_METADATOS          # T1: las entregas salen sin GPS, celular ni fecha del original
@@ -169,6 +169,12 @@ def revisar_clips(video):
         sys.exit("ALTO: hay clips de Flow en la carpeta que NO están en el video armado:\n" +
                  "\n".join(f"   escena {n}: {a} ({e})" for n, a, e in pend) +
                  "\nVuelve a correr armar.py (y sube la versión en proyecto.json). Para seguir igual: --forzar")
+    viejo = armado_viejo(pr, video)      # 0.16.4: imágenes, receta o proyecto.json cambiaron después de armar
+    if viejo is None:
+        print(f"AVISO: {video} no guardó huellas de sus imágenes (motor anterior al 0.16.4); no se puede comprobar si está al día.", flush=True)
+    elif viejo and "--forzar" not in sys.argv:
+        sys.exit("ALTO: el video armado quedó viejo:\n" + "\n".join(f"   {c}" for c in viejo) +
+                 "\nVuelve a correr armar.py. Para seguir igual: --forzar")
 
 
 def main():

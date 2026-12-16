@@ -3,8 +3,9 @@
 #   python cadena.py "<proyecto>" revisar   evaluar → terminado → escuchar (sin transcribir) → ficha     (no toca videos;
 #                                           escribe sus informes)
 #   python cadena.py "<proyecto>" escuchar  escuchar completo (transcribe la mezcla: tarda)                  (solo lee)
-#   python cadena.py "<proyecto>" final     terminar → vertical → evaluar → terminado → escuchar → ficha    (arma la versión; si falta la imagen armada o la receta es más nueva, corre antes armar.py)
+#   python cadena.py "<proyecto>" final     sonidos → terminar → vertical → evaluar → terminado → escuchar → ficha    (arma la versión; si el armado falta o quedó viejo, corre antes armar.py)
 #   python cadena.py "<proyecto>" shorts    vertical → terminado → ficha                                    (arma los Shorts)
+# Código de salida (0.16.4): 0 todo bien · 1 falló un paso de armado (se detuvo ahí) · 2 se armó, pero una revisión dijo NO o falló.
 # Deja trabajo\cadenas\<ID>_<etapa>_<fecha>.log (todo) y .md (el resumen). No pisa nada: cada corrida tiene su nombre.
 import re, subprocess, sys
 from datetime import datetime
@@ -21,7 +22,7 @@ ETAPAS = {
     "revisar": [("evaluar", ["evaluar.py", "{P}", "--video", "{CS}"]), ("terminado", ["terminado.py", "{P}"]),
                 ("escuchar", ["escuchar.py", "{P}", "--sin-transcribir"]), ("ficha", ["ficha.py", "{P}"])],
     "escuchar": [("escuchar", ["escuchar.py", "{P}"])],
-    "final": [("terminar", ["terminar.py", "{P}"]), ("vertical", ["vertical.py", "{P}"]),
+    "final": [("sonidos", ["sonidos.py", "{P}"]), ("terminar", ["terminar.py", "{P}"]), ("vertical", ["vertical.py", "{P}"]),
               ("evaluar", ["evaluar.py", "{P}", "--video", "{CS}"]), ("terminado", ["terminado.py", "{P}"]),
               ("escuchar", ["escuchar.py", "{P}"]), ("ficha", ["ficha.py", "{P}"])],
     "shorts": [("vertical", ["vertical.py", "{P}"]), ("terminado", ["terminado.py", "{P}"]), ("ficha", ["ficha.py", "{P}"])],
@@ -30,7 +31,7 @@ ETAPAS = {
 CLAVE = re.compile(r"^(LISTO|AVISO|ERROR|NO SE FIRMA|\*\*S[ÍI]|\*\*NO|PRUEBA|Nota|nota|Clase|clase|\*\*Se entiende|\| \d+ \|.*\| [✗?] \||"
                    r"\| \d+:\d\d|.*estado\"|.*cambió mientras)")
 # los pasos de armado se detienen si fallan; los de revisión siguen (un NO de terminado es información, no un error)
-ARMA = {"armar", "terminar", "vertical"}
+ARMA = {"armar", "sonidos", "terminar", "vertical"}
 
 
 def main():
@@ -42,9 +43,12 @@ def main():
         sys.exit(f"No encuentro proyecto.json en {pdir}")
     sys.path.insert(0, str(AQUI))
     sys.argv = [sys.argv[0], str(pdir)]
-    from estudio import Proyecto
+    from estudio import Proyecto, armado_viejo, clips_pendientes
     pr = Proyecto(pdir)
     cs = pr.salida / f"{pr.base_nombre}_con-subtitulos.mp4"
+    ya = [q.name for q in (cs, pr.salida / f"{pr.base_nombre}_youtube.mp4") if q.exists()]
+    if a[1] == "final" and ya:          # se mira antes de rearmar: una versión terminada no se toca
+        sys.exit(f"Ya existe {', '.join(ya)}: sube \"version\" en proyecto.json para una versión nueva")
     dest = ESTUDIO / "trabajo" / "cadenas"
     dest.mkdir(parents=True, exist_ok=True)
     marca = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -56,14 +60,19 @@ def main():
     if a[1] == "final" and not solo.exists():
         pasos.insert(0, ("armar", ["armar.py", "{P}"]))
         res.append("- no habia imagen armada (solo_video.mp4): se corre armar.py antes de terminar")
-    elif a[1] == "final" and pr.receta.exists() and pr.receta.stat().st_mtime > solo.stat().st_mtime:
-        # 0.16.1 (opcion A de Patricio, 28-11): si la receta cambio despues del armado, se vuelve a armar
-        pasos.insert(0, ("armar", ["armar.py", "{P}"]))
-        res.append("- la receta es mas nueva que la imagen armada: se vuelve a correr armar.py")
+    elif a[1] == "final":
+        # 0.16.4: se compara por huella (receta, imágenes y parte visual de proyecto.json) y por los clips, no por fecha
+        viejo = armado_viejo(pr)
+        motivo = ("no guardó huellas (motor anterior)" if viejo is None else
+                  "; ".join(viejo + [f"clip de la escena {n}: {e}" for n, _, e in clips_pendientes(pr)[1]]))
+        if motivo:
+            pasos.insert(0, ("armar", ["armar.py", "{P}"]))
+            res.append(f"- la imagen armada no está al día ({motivo[:300]}): se vuelve a correr armar.py")
     # 0.16.1: WhisperX necesita nltk; en este PC solo funciona con la copia del estudio
     entorno = {**__import__("os").environ, "PYTHONUTF8": "1"}
     if "NLTK_DATA" not in entorno and (ESTUDIO / "nltk_data").exists():
         entorno["NLTK_DATA"] = str(ESTUDIO / "nltk_data")
+    codigo = 0
     with open(log, "w", encoding="utf-8") as L:
         for nombre, args in pasos:
             args = [x.replace("{P}", str(pdir)).replace("{CS}", str(cs)) for x in args]
@@ -82,13 +91,17 @@ def main():
                 claves += [l.strip() for l in (r.stderr or salida).splitlines() if l.strip()][-2:]
             res.append(f"**{nombre}** · {'ok' if r.returncode == 0 else 'código ' + str(r.returncode)} · {seg} s")
             res += [f"- {c[:220]}" for c in claves]
+            if r.returncode:
+                codigo = 1 if nombre in ARMA else 2
             if r.returncode and nombre in ARMA:
                 res.append(f"- se detuvo aquí: {nombre} falló (detalle en el log)")
                 break
-    res += ["", f"log completo: {log}"]
+    res += ["", {0: "RESULTADO: todo bien", 1: "RESULTADO: FALLÓ, no hay versión terminada",
+                 2: "RESULTADO: se armó, pero hay revisiones con NO o con error"}[codigo], f"log completo: {log}"]
     md = log.with_suffix(".md")
     md.write_text("\n".join(res) + "\n", encoding="utf-8")
     print("\n".join(res), flush=True)
+    sys.exit(codigo)
 
 
 if __name__ == "__main__":

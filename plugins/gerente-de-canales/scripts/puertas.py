@@ -9,6 +9,8 @@ from comun import carpeta_publicar
 # 0.2.0: juicio del juez (con «rechazado» se cierra; en modo lanzamiento es obligatorio) y modo lanzamiento por canal
 # (config.json → canales → <canal> → modo_lanzamiento): en los primeros N videos del canal una nota bajo el mínimo pasa
 # como AVISO (⚠) solo si la aprobación vigente guarda su aceptación explícita (aprobar.py --acepto-nota).
+# 0.2.3 (Patricio, 16-12-2026): el juicio es obligatorio siempre, con o sin modo lanzamiento, y tiene que citar el sha256
+# del video que se sube; la fecha ya no alcanza. Si el video cambia después del juicio, la puerta se cierra.
 # Correcciones tras el juicio del juez (0.2.0): el juicio se busca en la carpeta de publicación y en 08_PUBLICAR (M2); el
 # veredicto es la palabra exacta de la primera línea y, si la segunda cita «sha256: …», tiene que ser de este video (B3);
 # en modo lanzamiento las rutas api, metricool y vidiq quedan cerradas: subida a mano (M4); la fila de la evaluación
@@ -238,8 +240,7 @@ def revisar_juicio(pdir, version, archivo, sellados=None):
     veredicto: APROBADO, OBSERVADO, RECHAZADO, «?» (la primera línea no es exactamente la palabra) o None (no hay juicio).
     Si el juicio cita sha256 (uno o varios, uno por línea), uno tiene que ser el del archivo que se sube o el de su par
     _youtube / _con-subtitulos sellado en la misma corrida de terminado.py (corrección N1: nunca un borrador, la copia
-    del celular, un Short u otra prueba; un Short necesita su propio sha256); si no cita ninguno, vale si es posterior
-    al video."""
+    del celular, un Short u otra prueba; un Short necesita su propio sha256); si no cita ninguno, no vale (0.2.3)."""
     patron = re.compile(rf"juicio_{re.escape(str(version))}(_\d+)?\.md", re.I)
     carps = carpetas_juicio(pdir)
     xs = [q for c in carps if c.is_dir() for q in c.glob("juicio_*.md") if patron.fullmatch(q.name)]
@@ -271,8 +272,7 @@ def revisar_juicio(pdir, version, archivo, sellados=None):
         return v, det + (f" · el juicio revisó otro video (sha256 {citados}; ninguno es el de "
                          f"{archivo.name if archivo else 'la pieza'} ni el de su par _youtube/_con-subtitulos: "
                          "un Short, un borrador o la copia del celular necesitan su propio sha256 en el juicio)"), False, True
-    nuevo = bool(archivo and archivo.is_file() and j.stat().st_mtime >= archivo.stat().st_mtime)
-    return v, det + ("" if nuevo else f" (es anterior a {archivo.name if archivo else 'el video'})"), nuevo, False
+    return v, det + " · no cita el sha256 del video revisado (línea «sha256: <hex>» bajo el veredicto)", False, True
 
 
 def aprobacion(pub, clave, filas=None):
@@ -382,20 +382,14 @@ def revisar(pdir, clave, red=None, ahora=None, revisar_enlace=None, huella_enlac
                 det += (f" · {ml['detalle']}: el evaluador aconseja y no bloquea, pero la nota baja se acepta al aprobar: "
                         "aprobar.py \"<P>\" --por \"<quién>\" --huellas … --acepto-nota \"<motivo>\"")
         R.append((fila_ev, ok, det))
-    # el juez: «rechazado» bloquea siempre; en modo lanzamiento su juicio de ESTA versión, posterior al video, es obligatorio
+    # el juez: 0.2.3 su juicio de ESTA versión, con la huella de ESTE video, es obligatorio en los dos modos
     # corrección B3 (juicio 0.15): veredicto solo como palabra exacta en la primera línea («?» cierra en los dos modos) y,
     # si el juicio cita el sha256 del video revisado, tiene que coincidir (si no, cierra en los dos modos)
     veredicto, det_j, nuevo, otro_video = revisar_juicio(pdir, pub["version"], arch, sellados)
-    if ml["activo"]:
-        ok_j = veredicto in ("APROBADO", "OBSERVADO") and nuevo
-        R.append(("juicio del juez (obligatorio en modo lanzamiento)", ok_j,
-                  det_j if ok_j else det_j + " · hace falta un juicio APROBADO u OBSERVADO de esta versión, de este video "
-                                             "(su sha256) o posterior a él"))
-    elif veredicto is not None:
-        ok_j = veredicto in ("APROBADO", "OBSERVADO") and not otro_video
-        R.append(("juicio del juez", ok_j,
-                  det_j + ("" if ok_j else " · con «rechazado», un veredicto que no se reconoce o un juicio de otro video "
-                                           "no se publica (pedir un juicio nuevo de este video)")))
+    ok_j = veredicto in ("APROBADO", "OBSERVADO") and nuevo and not otro_video
+    R.append(("juicio del juez (obligatorio)", ok_j,
+              det_j if ok_j else det_j + " · hace falta un juicio APROBADO u OBSERVADO de esta versión que cite el "
+                                         "sha256 de este video (pedir un juicio nuevo)"))
     if not a:
         det = "sin aprobación vigente (falta, fue revocada o la pieza se canceló después)"
     elif a["sha256"] != sha:
