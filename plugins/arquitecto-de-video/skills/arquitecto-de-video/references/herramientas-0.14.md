@@ -13,6 +13,7 @@ Usarlas antes de leer salidas largas: ahorran uso y dan resultados comprobables.
 - `shorts`: vertical → terminado → ficha.
 - `final`: sonidos → terminar → vertical → evaluar → terminado → escuchar → ficha (arma la versión). Desde el 0.16.4 vuelve a correr `armar.py` si cambió la receta, una imagen, un clip o la parte visual de `proyecto.json` (por huella), y se niega si la versión ya existe.
 - `terminar.py` y `vertical.py` (Shorts) se detienen si el armado quedó viejo o no tiene huellas (armados anteriores al 0.16.4): volver a correr `armar.py`, o `--forzar`.
+- Desde el 0.16.5 los Shorts también se detienen si hay un clip de Flow nuevo o cambiado sin armar, y `terminar.py` se detiene si falta el registro del armado.
 - Código de salida (0.16.4): 0 todo bien · 1 falló el armado y se detuvo · 2 se armó, pero una revisión dijo NO o falló. Con 1 o 2 no se da por terminado.
 Deja `trabajo\cadenas\<base>_<etapa>_<fecha>.md` (resumen de ~15 líneas) y `.log` (todo). Leer el `.md`.
 Lo largo se lanza con un `.cmd` y `Start-Process` (la terminal se corta a los ~58 s).

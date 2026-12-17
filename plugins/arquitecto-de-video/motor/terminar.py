@@ -8,7 +8,7 @@
 # 07_RENDER\<ID>_<versión>_origen.json con la huella del armado del que salieron (terminado.py lo comprueba, punto 14).
 import json, os, re, sys
 from pathlib import Path
-from estudio import Proyecto, FFMPEG, run, palabras, buscar, cues, ts, mmss, clips_pendientes, exigir_armado_al_dia, apartar_anterior, escribir_entrega
+from estudio import Proyecto, FFMPEG, run, palabras, buscar, cues, ts, mmss, manifiesto, exigir_clips_al_dia, exigir_armado_al_dia, apartar_anterior, escribir_entrega
 import vivo
 try:
     from estudio import SIN_METADATOS          # T1: las entregas salen sin GPS, celular ni fecha del original
@@ -161,15 +161,11 @@ def preparar():
 
 
 def revisar_clips(video):
-    m, pend = clips_pendientes(pr, video)
-    if m is None:
-        print(f"AVISO: {video} no tiene registro de clips (se armó con un motor anterior); no se puede comprobar.")
-        return
-    if pend and "--forzar" not in sys.argv:
-        sys.exit("ALTO: hay clips de Flow en la carpeta que NO están en el video armado:\n" +
-                 "\n".join(f"   escena {n}: {a} ({e})" for n, a, e in pend) +
-                 "\nVuelve a correr armar.py (y sube la versión en proyecto.json). Para seguir igual: --forzar")
-    exigir_armado_al_dia(pr, video, con_huellas="--solo-audio" not in sys.argv)   # 0.16.4
+    if manifiesto(pr, video) is None:
+        print(f"AVISO: {video} no tiene registro de armado (motor anterior o archivo borrado).")
+    else:
+        exigir_clips_al_dia(pr, video)
+    exigir_armado_al_dia(pr, video, con_huellas="--solo-audio" not in sys.argv)   # 0.16.5: también sin registro
 
 
 def main():

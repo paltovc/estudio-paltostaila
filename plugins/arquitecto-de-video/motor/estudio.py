@@ -443,6 +443,19 @@ def armado_viejo(pr, video="solo_video.mp4"):
     return cambios
 
 
+def exigir_clips_al_dia(pr, video="solo_video.mp4"):
+    """0.16.5: detiene el paso si hay clips de Flow nuevos o cambiados que no están en el video armado."""
+    m, pend = clips_pendientes(pr, video)
+    if not pend or (m or {}).get("origen") == "grabado.py":
+        return
+    lista = "\n".join(f"   escena {n}: {a} ({e})" for n, a, e in pend)
+    if "--forzar" in sys.argv:
+        print(f"AVISO: hay clips de Flow que no están en el video armado:\n{lista}", flush=True)
+    else:
+        sys.exit(f"ALTO: hay clips de Flow en la carpeta que NO están en el video armado:\n{lista}\n"
+                 "Vuelve a correr armar.py (y sube la versión en proyecto.json). Para seguir igual: --forzar")
+
+
 def exigir_armado_al_dia(pr, video="solo_video.mp4", con_huellas=True):
     """Detiene el paso si el video armado quedó viejo. Sin huellas (motor anterior al 0.16.4) también se detiene, salvo
     con_huellas=False (pasos que no usan la imagen de nuevo), que solo avisa. --forzar sigue igual, con aviso."""

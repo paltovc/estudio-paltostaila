@@ -3,7 +3,7 @@
 #                                 "chico": "CREENCIA 1", "titulo": "¿Invertir es solo\\Npara ricos?"}]
 #   python vertical.py "C:\ruta\video"
 import sys
-from estudio import Proyecto, FFMPEG, run, exigir_armado_al_dia, palabras, buscar, cues, ts, slug, entregar, parcial_de
+from estudio import Proyecto, FFMPEG, run, exigir_armado_al_dia, exigir_clips_al_dia, palabras, buscar, cues, ts, slug, entregar, parcial_de
 import vivo
 try:
     from estudio import SIN_METADATOS          # T1: las entregas salen sin GPS, celular ni fecha del original
@@ -208,7 +208,9 @@ def corte(segs, pals, v):
 
 
 def main():
-    exigir_armado_al_dia(pr)          # 0.16.4: un Short no sale de un armado viejo
+    if pr["vertical"]:
+        exigir_clips_al_dia(pr)       # 0.16.5: ni con clips de Flow viejos
+        exigir_armado_al_dia(pr)      # 0.16.4: un Short no sale de un armado viejo
     if not pr["vertical"]:
         print("no hay cortes verticales definidos en proyecto.json")
         return

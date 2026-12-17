@@ -309,6 +309,19 @@ _pd.setdefault("video", {})["crf"] = 23; _pj.write_text(json.dumps(_pd), encodin
 assert any("proyecto.json" in c for c in _av(_Pr(carpeta)))
 _pj.write_bytes(_pt); assert _av(_Pr(carpeta)) == []
 print("OK   armado viejo: se detecta si cambia una imagen o la parte visual de proyecto.json")
+# 0.16.5: sin registro del armado terminar.py se niega; un clip de Flow nuevo detiene también los Shorts
+_mf = _p0.tmp / "solo_video.json"; _mb = _mf.read_bytes(); _mf.unlink()
+paso_falla("no guardó huellas", "terminar.py", str(carpeta))
+_mf.write_bytes(_mb)
+_pd = json.loads(_pt.decode("utf-8")); _pd["vertical"] = _pd.get("vertical") or [{"nombre": "x", "inicio": 0, "fin": 3}]
+_pj.write_text(json.dumps(_pd), encoding="utf-8")
+_usados = json.loads(_mb.decode("utf-8")).get("clips") or {}
+_n = next(r["n"] for r in _p0.escenas() if str(r["n"]) not in _usados)
+_p0.clips.mkdir(parents=True, exist_ok=True); _cl = _p0.clips / f"escena_{_n:03d}.mp4"; assert not _cl.exists()
+_cl.write_bytes(b"clip")
+paso_falla("clips de Flow", "vertical.py", str(carpeta)); paso_falla("clips de Flow", "terminar.py", str(carpeta))
+_cl.unlink(); _pj.write_bytes(_pt)
+print("OK   sin registro del armado o con un clip nuevo no sale un final ni un Short")
 paso("sonidos.py", str(carpeta))
 _cues = [q for q in (carpeta / "06_RECETA").glob("hoja_cues_*.csv") if "_anterior-" not in q.name]
 import csv as _csv
