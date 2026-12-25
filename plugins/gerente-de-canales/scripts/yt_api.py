@@ -441,6 +441,16 @@ def _subidas_publicas_90d(yt, lista, hoy):
     return publicos
 
 
+def _por_tipo(filas):
+    """0.2.5: la API responde «shorts» y «videoOnDemand» aunque su documentación diga SHORTS y VIDEO_ON_DEMAND (visto el
+    25-12-2026: el avance daba 0). Se comparan sin mayúsculas ni guiones bajos."""
+    tipos = {str(f["creatorContentType"]).replace("_", "").lower(): f for f in filas}
+    raros = set(tipos) - {"videoondemand", "livestream", "shorts", "story", "creatorcontenttypeunspecified"}
+    if raros:
+        p(f"AVISO: tipo de contenido desconocido en YouTube Analytics ({', '.join(sorted(raros))}); el avance puede quedar corto")
+    return tipos
+
+
 def progreso(yt=None, ya=None):
     yt = yt or servicio()
     ya = ya or servicio("youtubeAnalytics", "v2")
@@ -453,12 +463,10 @@ def progreso(yt=None, ya=None):
         subidas90 = None
     a365 = (hoy - dt.timedelta(days=365)).isoformat()
     a90 = (hoy - dt.timedelta(days=90)).isoformat()
-    por_tipo = {f["creatorContentType"]: f for f in _filas(_consulta(ya, a365, hoy.isoformat(), "views,estimatedMinutesWatched",
-                                                                       dimensions="creatorContentType"))}
-    shorts90 = {f["creatorContentType"]: f for f in _filas(_consulta(ya, a90, hoy.isoformat(), "views",
-                                                                       dimensions="creatorContentType"))}
-    horas = round(sum(float(por_tipo.get(t, {}).get("estimatedMinutesWatched", 0)) for t in ("VIDEO_ON_DEMAND", "LIVE_STREAM")) / 60, 1)
-    vshorts = int(shorts90.get("SHORTS", {}).get("views", 0))
+    por_tipo = _por_tipo(_filas(_consulta(ya, a365, hoy.isoformat(), "views,estimatedMinutesWatched", dimensions="creatorContentType")))
+    shorts90 = _por_tipo(_filas(_consulta(ya, a90, hoy.isoformat(), "views", dimensions="creatorContentType")))
+    horas = round(sum(float(por_tipo.get(t, {}).get("estimatedMinutesWatched", 0)) for t in ("videoondemand", "livestream")) / 60, 1)
+    vshorts = int(shorts90.get("shorts", {}).get("views", 0))
     res = {"medido": hoy.isoformat(), "suscriptores": subs, "horas_largos_365d": horas, "vistas_shorts_90d": vshorts,
            "subidas_publicas_90d": subidas90, "metas": {},
            "nota": "ESTIMACIÓN: YouTube cuenta solo horas públicas válidas y vistas de Shorts del feed. "

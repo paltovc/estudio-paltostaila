@@ -615,6 +615,18 @@ check("progreso: horas de largos y directos, Shorts, y solo subidas PÚBLICAS de
 check("progreso: alcanzaría fan funding (estimado) y no anuncios",
       res["metas"]["fan_funding"]["alcanzaria_estimado"] and not res["metas"]["anuncios"]["alcanzaria_estimado"])
 
+
+class FakeYAReal(FakeYA):
+    """0.2.5: shorts y videoOnDemand son los nombres medidos el 25-12-2026; liveStream se supone."""
+    def query(self, **k):
+        r = super().query(**k).execute()
+        nombres = {"VIDEO_ON_DEMAND": "videoOnDemand", "LIVE_STREAM": "liveStream", "SHORTS": "shorts"}
+        return Req({**r, "rows": [[nombres[f[0]], *f[1:]] for f in r["rows"]]})
+
+
+res2 = yt_api.progreso(yt=FakeCanal(), ya=FakeYAReal())
+check("0.2.5: progreso cuenta igual con los nombres reales de la API (videoOnDemand, shorts)", res2 == res, str(res2))
+
 # --- 0.2.0: modo lanzamiento por canal y varios canales
 cfg = comun.leer_json(comun.CONFIG)
 ctx_antes = comun.contexto(PUB, cfg)
