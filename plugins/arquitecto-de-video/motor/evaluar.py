@@ -5,7 +5,7 @@
 # Deja en <proyecto>\06_RECETA: evaluacion_<video>.md y .json (y la carpeta ritmo_<video> con el gráfico y las hojas).
 import json, re, statistics, sys
 from pathlib import Path
-from estudio import Proyecto, FFMPEG, FFPROBE, run, palabras, buscar, norm, huella
+from estudio import Proyecto, FFMPEG, FFPROBE, run, palabras, buscar, norm, huella, slug, tramo_vertical
 import ritmo
 
 pr = Proyecto()
@@ -59,6 +59,27 @@ def elegir_video():
         if c:
             return c[0]
     sys.exit("No hay un video en 07_RENDER: indicar --video")
+
+
+def corte_de(video):
+    """(0.16.6) El corte de "vertical" del que salió un Short del proyecto, por su nombre de archivo; None si no es de aquí."""
+    for v in pr.cfg.get("vertical") or []:
+        if isinstance(v, dict) and v.get("nombre") and re.fullmatch(
+                re.escape(f"{pr.base_nombre}_{slug(v['nombre'])}_9x16") + r"(_cierre)?(_v\d+)?", video.stem, re.I):
+            return v
+    return None
+
+
+def recortar(segs, pals, t0, t1):
+    """Frases y palabras de un tramo, con los tiempos desde el inicio del Short."""
+    mover = lambda w: dict(w, start=round(w["start"] - t0, 3), end=round(w["end"] - t0, 3))
+    dentro = lambda w: "start" in w and t0 - 0.05 <= w["start"] < t1
+    out = []
+    for s in segs:
+        ws = [mover(w) for w in s.get("words", []) if dentro(w)]
+        if ws:
+            out.append(dict(s, start=ws[0]["start"], end=ws[-1]["end"], words=ws, text=" ".join(w["word"] for w in ws)))
+    return out, [mover(w) for w in pals if dentro(w)]
 
 
 def dims(v):
@@ -117,6 +138,33 @@ def main():
     tipo = opt("--tipo") or ("short" if h > w else "largo")
     segs, pals = palabras(pr)
     pals = [p for p in pals if "start" in p]
+    corte, pals_todas, t0 = (corte_de(video) if tipo == "short" else None), pals, 0.0
+    if corte:           # 0.16.6: antes se medía el Short con la voz del video largo entero (gancho, ritmo de habla y cierre ajenos)
+        t0, t1 = tramo_vertical(pr, pals, corte)
+        from estudio import duracion_medio
+        sobra, con_cierre = duracion_medio(video) - (t1 - t0), bool(re.search(r"_cierre(_v\d+)?$", video.stem, re.I))
+        if con_cierre:         # con la tarjeta configurada se sabe cuánto dura; un cierre hecho a mano solo se acota
+            import cierre as _ci
+            try:
+                c = _ci.config_cierre(pr, corte)
+            except SystemExit:
+                c = None
+            calza = abs(sobra - _ci.dura_tarjeta(pr, c)) <= 1 if c else 0.5 < sobra < 12
+        else:
+            calza = abs(sobra) <= 1
+        if not calza:
+            sys.exit(f"{video.name}: no dura lo que dice su corte de \"vertical\" ({t1 - t0:.1f} s): cambió el tramo o el Short se editó "
+                     "aparte. Volver a armarlo con vertical.py antes de evaluar")
+        segs, pals = recortar(segs, pals, t0, t1)
+    elif tipo == "short":
+        from estudio import duracion_medio
+        try:
+            voz = pr.duracion()
+        except (Exception, SystemExit):
+            voz = None
+        if voz and voz > duracion_medio(video) + 10:
+            sys.exit(f"{video.name}: no sé qué tramo del video largo es (no calza con ningún corte de \"vertical\" de proyecto.json) "
+                     "y la voz del proyecto es más larga que el Short: la nota saldría con la voz de otro tramo")
     frases = [s for s in segs if s.get("text")]
     r, vol, carpeta_ritmo = ritmo.analizar(video, pr.dir / "06_RECETA" / f"ritmo_{video.stem}")
     ritmo.grafico([(r, vol)], carpeta_ritmo / "ritmo.png")
@@ -124,8 +172,10 @@ def main():
     dur = r["duracion_s"]
     lufs, pico = volumen(video)
     import vivo
-    v = vivo.Vivo(pr, pals, w, h, vertical=h > w) if pals else None
+    v = vivo.Vivo(pr, pals_todas, w, h, vertical=h > w) if pals_todas else None
     elementos = [e for e in (v.linea_de_tiempo() if v else []) if "a" in e]
+    if corte:
+        elementos = [] if not corte.get("elementos", True) else [dict(e, a=e["a"] - t0) for e in elementos if t0 <= e["a"] < t1]
     texto = " ".join(p["word"] for p in pals).lower()
     mejoras, ejes = [], {}
 
@@ -167,7 +217,8 @@ def main():
 
     # 3. VOZ Y AUDIO
     habla = sum(p["end"] - p["start"] for p in pals) or 1
-    ppm = len(pals) / (dur / 60) if dur else 0
+    hablado = (t1 - t0) if corte else dur            # la tarjeta de cierre no está en la transcripción
+    ppm = len(pals) / (hablado / 60) if hablado else 0
     pausas_largas = [(a["end"], b["start"] - a["end"]) for a, b in zip(pals, pals[1:]) if b["start"] - a["end"] > 1.2]
     vz = [nota(ppm, 130, 175, 90, 220) if tipo == "largo" else nota(ppm, 150, 200, 100, 240),
           nota(lufs, -15, -13, -22, -9), max(2, 10 - len(pausas_largas))]
@@ -193,7 +244,7 @@ def main():
     # 5. ESTRUCTURA Y RETENCIÓN
     bucles = sum(texto.count(b) for b in BUCLES)
     final = " ".join(p["word"] for p in pals if p["start"] > dur * 0.85).lower()
-    cierre = any(c in final for c in CIERRE)
+    cierre = any(c in final for c in CIERRE) or bool(corte and re.search(r"_cierre(_v\d+)?$", video.stem, re.I))
     caps = len(pr["capitulos"])
     es = [nota(dur / 60, 6, 15, 2, 30) if tipo == "largo" else nota(dur, 20, 60, 8, 180),
           nota(bucles / max(dur / 60, 1), 0.4, 2, 0, 5), 10 if cierre else 4]
@@ -213,6 +264,9 @@ def main():
     titulo = pr.cfg.get("titulo") or next((re.sub(r"^[#*\-\s]*(T[ií]tulo[^:]*:)?\s*", "", l).strip() for d in pub if d.exists()
                                            for f in d.glob("*.md") for l in f.read_text(encoding="utf-8", errors="ignore").splitlines()
                                            if re.match(r"^[#*\-\s]*T[ií]tulo", l)), None)
+    if corte:                 # un Short lleva su propio título y no necesita miniatura
+        titulo = corte.get("titulo_publicacion") or re.sub(r"\s*\\N\s*", " ", corte.get("titulo") or "").strip() or None
+        minis = []
     em = []
     if titulo:
         n = len(titulo)
@@ -230,7 +284,7 @@ def main():
                 mejoras.append((0, "empaque", f"La miniatura {minis[0].name} tiene poco contraste ({m['contraste']}): oscurecer el fondo o aclarar el sujeto."))
         except Exception:
             pass
-    else:
+    elif not corte:
         em.append(None); mejoras.append((0, "empaque", "No hay miniatura en 08_PUBLICAR: armarla con diseno.py y el kit del canal."))
     em = [x for x in em if x is not None]
     ejes["empaque"] = round(statistics.mean(em), 1) if em else None
@@ -251,7 +305,7 @@ def main():
     validos = {k: v for k, v in ejes.items() if v is not None}
     total = round(sum(validos[k] * pesos[k] for k in validos) / sum(pesos[k] for k in validos), 1)
     clase = "A" if total >= 8 else "B" if total >= 6 else "C"
-    if (ejes.get("empaque") is None or not titulo or not minis) and clase == "A":
+    if (ejes.get("empaque") is None or not titulo or (not minis and not corte)) and clase == "A":
         clase = "B"          # sin título o sin miniatura elegidos no está listo para publicar
     decision = {"A": "listo: publicar (después del control de calidad)", "B": "publicar después de los arreglos rápidos de abajo",
                 "C": "mejorar antes de publicar: rehacer las partes marcadas"}[clase]
@@ -268,6 +322,8 @@ def main():
                        "miniaturas": [m.name for m in minis], "frases_riesgosas": hallados},
            "momentos_para_shorts": shorts,
            "mejoras": [{"minuto": mmss(t), "segundo": round(t, 1), "eje": e, "que_hacer": q} for t, e, q in sorted(mejoras, key=lambda x: x[0])]}
+    if corte:
+        res["tramo"] = {"corte": corte["nombre"], "desde_s": round(t0, 2), "hasta_s": round(t1, 2)}
     if tipo_declarado:       # M3: queda escrito con qué tipo y qué pesos se evaluó (sin tipo_video, el .json no cambia)
         res.update(tipo_video_declarado=str(pr.cfg.get("tipo_video")), piso_riesgos=PISO_RIESGOS, piso_riesgos_aplicado=piso_aplicado)
     out = pr.dir / "06_RECETA" / f"evaluacion_{video.stem}"

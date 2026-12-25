@@ -42,3 +42,8 @@ Primera escucha real: FIN-002 v13, 99,4 % de 1.197 palabras igual en la mezcla, 
 
 ## Reglas de movimiento, lectura y sonido
 En el PC: `EstudioPaltostaila\referencias\reglas_movimiento_lectura_sonido.md` (curvas y tiempos, tiempo de lectura 0,5 s + 0,3 s por palabra, letra mínima 2,6 % del lado corto, tramos muertos, subtítulos, mezcla). Son propuestas: no cambian los videos hasta que Patricio apruebe cada comprobación.
+
+## Shorts y ficha (0.16.6)
+- `cadena.py "<P>" shorts`: arma los Shorts, les pone el cierre si hay `vertical_cierre`, evalúa cada archivo que se sube, y corre `terminado.py` y la ficha. `final` hace lo mismo si hay cortes en `vertical`.
+- `evaluar.py` mide un Short con la voz y los elementos de su tramo y con su propio título. Si no sabe qué tramo es, se niega.
+- `ficha.py`: «listo para aprobar» exige también el juicio con la huella del video y `publicacion.json`; lo que el gerente tiene como publicado sale «publicado».

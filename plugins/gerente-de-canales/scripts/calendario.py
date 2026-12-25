@@ -226,7 +226,8 @@ def hoja(pdir):
         L += [f"- Contenido hecho con IA realista: {'Sí, marcar la etiqueta' if x['ia_realista'] else 'No'}", ""]
         if d["red"] == "youtube":
             L += [f"**Título:** {x.get('titulo', '')}", "", "**Descripción:**", "", "```", x.get("descripcion", ""), "```",
-                  f"- Para niños: {'Sí' if x.get('para_ninos') else 'No'}", ""]
+                  f"- Para niños: {'Sí' if x.get('para_ninos') else 'No'}",
+                  f"- Promoción pagada: {'Sí, marcarla' if x.get('publicidad_pagada') else 'No'}", ""]
         else:
             L += ["**Texto:**", "", "```", txt, "```", ""]
         L += ["- [ ] Subido", "- [ ] Avisar a Claude para marcarlo en el calendario", ""]

@@ -43,4 +43,4 @@ Fuente única de estas reglas para los dos plugins (el gerente remite aquí). Lo
 6. ¿La voz tiene licencia comercial?
 7. ¿El título y la miniatura prometen solo lo que el video muestra?
 
-Un "no" en 1, 2, 4, 5 o 6 es "corregir antes de publicar". Control de calidad deja la respuesta en `08_PUBLICAR/checklist_publicacion.md`; publicador, distribuidor y juez la leen, no la rehacen.
+Un "no" en 1, 2, 4, 5 o 6 es "corregir antes de publicar". Control de calidad deja la respuesta en `08_PUBLICAR/checklist_monetizacion_<versión>.md`, con la última línea `MONETIZACIÓN: OK` o `MONETIZACIÓN: CORREGIR (<qué>)`; publicador, distribuidor y juez la leen, no la rehacen.

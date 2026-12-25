@@ -4,7 +4,8 @@
 #                                           escribe sus informes)
 #   python cadena.py "<proyecto>" escuchar  escuchar completo (transcribe la mezcla: tarda)                  (solo lee)
 #   python cadena.py "<proyecto>" final     sonidos → terminar → vertical → evaluar → terminado → escuchar → ficha    (arma la versión; si el armado falta o quedó viejo, corre antes armar.py)
-#   python cadena.py "<proyecto>" shorts    vertical → terminado → ficha                                    (arma los Shorts)
+#   python cadena.py "<proyecto>" shorts    vertical (con cierre si está configurado) → evaluar cada Short → terminado → ficha
+#                                           (0.16.6: también en "final", cada Short queda con su nota: la piden las puertas)
 # Código de salida (0.16.4): 0 todo bien · 1 falló un paso de armado (se detuvo ahí) · 2 se armó, pero una revisión dijo NO o falló.
 # Deja trabajo\cadenas\<ID>_<etapa>_<fecha>.log (todo) y .md (el resumen). No pisa nada: cada corrida tiene su nombre.
 import re, subprocess, sys
@@ -55,6 +56,13 @@ def main():
     log = dest / f"{pr.base_nombre}_{a[1]}_{marca}.log"
     res = [f"# {pr.base_nombre} · {a[1]} · {datetime.now():%Y-%m-%d %H:%M}", ""]
     pasos = list(ETAPAS[a[1]])
+    if a[1] in ("final", "shorts"):       # 0.16.6: se evalúa el archivo que se sube (el que tiene cierre, si hay)
+        from estudio import slug
+        from cierre import config_cierre
+        i = [n for n, _ in pasos].index("vertical") + 1
+        for v in reversed([v for v in (pr.cfg.get("vertical") or []) if isinstance(v, dict) and v.get("nombre")]):
+            s = pr.salida / f"{pr.base_nombre}_{slug(v['nombre'])}_9x16{'_cierre' if config_cierre(pr, v) else ''}.mp4"
+            pasos.insert(i, (f"evaluar {slug(v['nombre'])}", ["evaluar.py", "{P}", "--video", str(s), "--tipo", "short"]))
     # 0.16.1: en un proyecto nuevo todavia no existe la imagen armada; antes "final" fallaba al instante
     solo = pr.tmp / "solo_video.mp4"
     if a[1] == "final" and not solo.exists():

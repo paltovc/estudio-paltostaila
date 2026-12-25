@@ -2,8 +2,10 @@
 # En proyecto.json: "vertical": [{"nombre": "Short_Creencia1", "desde": "frase inicial", "hasta": "frase donde termina",
 #                                 "chico": "CREENCIA 1", "titulo": "¿Invertir es solo\\Npara ricos?"}]
 #   python vertical.py "C:\ruta\video"
+# 0.16.6: con "vertical_cierre" (o "cierre" en un corte) agrega solo la tarjeta final: ver cierre.py.
 import sys
-from estudio import Proyecto, FFMPEG, run, exigir_armado_al_dia, exigir_clips_al_dia, palabras, buscar, cues, ts, slug, entregar, parcial_de
+from estudio import Proyecto, FFMPEG, run, exigir_armado_al_dia, exigir_clips_al_dia, palabras, tramo_vertical, cues, ts, slug, entregar, parcial_de, apartar_anterior, es_resto
+import cierre
 import vivo
 try:
     from estudio import SIN_METADATOS          # T1: las entregas salen sin GPS, celular ni fecha del original
@@ -140,12 +142,12 @@ def seguir(video, t0, dur, ancho_fuente, puntos=None):
 
 
 def corte(segs, pals, v):
-    t0 = float(v["desde_s"]) if "desde_s" in v else buscar(pals, v["desde"]) - 0.15
-    if "hasta_s" in v:
-        t1 = float(v["hasta_s"])
-    else:
-        t1 = buscar(pals, v["hasta"]) - 0.3 if v.get("hasta") else pr.duracion()
+    c_cierre = cierre.config_cierre(pr, v)      # si falta la voz del cierre se sabe antes de renderizar
+    t0, t1 = tramo_vertical(pr, pals, v)
     dur = t1 - t0
+    total = dur + (cierre.dura_tarjeta(pr, c_cierre) if c_cierre else 0)
+    if total > 180:         # 0.16.6: contando la tarjeta final, y antes de renderizar
+        sys.exit(f"{v['nombre']}: dura {total:.0f} s{' con el cierre' if c_cierre else ''}; un Short de YouTube puede durar como maximo 3 minutos")
     if not 15 <= dur <= 180:
         print(f"AVISO {v['nombre']}: dura {dur:.1f} s (lo ideal para vertical es 45-90 s)")
     viva = vivo.Vivo(pr, pals, 1080, 1920, vertical=True) if vivo.activo(pr) else None
@@ -182,8 +184,6 @@ def corte(segs, pals, v):
                   f"(tmp/capa_viva_lugares_{slug(v['nombre'])}.txt)", flush=True)
     ass = f"tmp/vertical_{v['nombre']}.ass"
     (pr.salida / ass).write_text("".join(lineas), encoding="utf-8-sig")
-    if dur > 180:
-        sys.exit(f"{v['nombre']}: dura {dur:.0f} s; un Short de YouTube puede durar como maximo 3 minutos")
     if v.get("modo") == "seguir":    # pantalla completa y el recorte sigue al sujeto
         x = x_seguir or seguir(pr.salida / "tmp" / "solo_video.mp4", t0, dur, None)
         vf = (f"[0:v]scale=-2:1920,crop=1080:1920:x='{x}':y=0,"
@@ -204,7 +204,12 @@ def corte(segs, pals, v):
          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", str(pr.fps),
          "-c:a", "aac", "-b:a", "192k", "-t", f"{dur:.3f}", "-shortest", *SIN_METADATOS, *SIN_LISTAS, "-movflags", "+faststart", parcial], cwd=pr.salida)
     entregar(pr.salida / parcial, pr.salida / nombre)
+    for q in pr.salida.glob(f"{nombre[:-4]}_cierre*.mp4"):       # el cierre salía del Short anterior: no puede quedar con nombre vigente
+        if not es_resto(q):
+            print("el cierre anterior quedó como", apartar_anterior(q).name, flush=True)
     print(f"LISTO {pr.salida / nombre} ({dur:.1f} s)", flush=True)
+    if c_cierre:
+        cierre.poner(pr, pr.salida / nombre, c_cierre)
 
 
 def main():

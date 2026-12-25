@@ -4,7 +4,7 @@ from comun import carpeta_publicar
 #   python validar.py "<proyecto>" --adoptar <archivo>  respalda el publicacion.json actual como publicacion_<n>.json
 #                                                       y deja el archivo nuevo en su lugar (solo si es válido)
 # Termina con código 0 si no hay errores.
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 from pathlib import Path
 from comun import REDES, RUTAS, a_utc, bloqueo, leer_json, opt, p, proyecto_dir, ruta_segura
 
@@ -16,6 +16,9 @@ LIM = {"titulo_yt": 100, "desc_yt": 5000, "etiquetas_yt": 500, "texto_tiktok": 2
 def largo_etiquetas(etiquetas):
     """Cómo cuenta YouTube el límite de 500: comas entre etiquetas y comillas en las que llevan espacios."""
     return sum(len(e) + (2 if " " in e else 0) for e in etiquetas) + max(0, len(etiquetas) - 1)
+# 0.2.4: un hueco sin completar («[ENLACE FIN-003]») no se publica
+HUECO = re.compile(r"[\[{][^\]}\n]*(?<![A-Za-zÁÉÍÓÚÑáéíóúñ])(?:(?i:enlace|conferir|pendiente|completar|por definir)|LINK|URL|TODO)"
+                   r"(?![A-Za-zÁÉÍÓÚÑáéíóúñ])[^\]}\n]*[\]}]")
 RUTAS_POR_RED = {"youtube": ("api", "manual"), "tiktok": ("metricool", "manual"), "instagram": ("metricool", "vidiq", "manual")}
 
 
@@ -60,6 +63,13 @@ def validar(pdir, pub=None):
         for k in ("ia_realista", "para_ninos"):
             if not isinstance(x.get(k), bool):
                 errores.append(f"{c}: falta {k} (true/false)")
+        if "publicidad_pagada" in x and not isinstance(x["publicidad_pagada"], bool):
+            errores.append(f"{c}: publicidad_pagada debe ser true o false")
+        if "categoria" in x and not re.fullmatch(r"\d{1,2}", str(x["categoria"])):
+            errores.append(f"{c}: categoria «{x['categoria']}» debe ser el número de YouTube (27 = Educación)")
+        for k in ("titulo", "descripcion", "texto", "texto_tiktok", "texto_instagram", "comentario_fijado"):
+            for m in HUECO.findall(str(x.get(k) or "")):
+                errores.append(f"{c}: {k} tiene un hueco sin completar: {m}")
         destinos = x.get("destinos") or []
         if not destinos:
             errores.append(f"{c}: sin destinos")

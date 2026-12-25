@@ -3,7 +3,9 @@
 # La ficha es un índice que se calcula de nuevo cada vez (no es una entrega): se reescribe solo si cambió, y SOLO si
 # el ficha.json que hay es del propio estudio (lleva "hecha_por": "ficha.py"). Si en la carpeta ya existe un
 # ficha.json de otra cosa, no se toca: la ficha se guarda en EstudioPaltostaila\trabajo\fichas\ficha_<ID>.json.
-# «Listo para aprobar» exige todo comprobado: terminado en SÍ y de ESTOS archivos, evaluación 8 o más de ESTE archivo.
+# «Listo para aprobar» exige todo comprobado: terminado en SÍ y de ESTOS archivos, evaluación 8 o más de ESTE archivo y, desde
+# la 0.16.6, juicio del juez con la huella de ESTE video y publicacion.json. Lo ya publicado (calendario del gerente) sale como
+# «publicado». La ficha orienta; quien decide si se puede subir son las puertas del gerente.
 #   python ficha.py "<proyecto>"        escribe <proyecto>\ficha.json y la muestra
 #   python ficha.py tabla               recorre EstudioPaltostaila\proyectos y proyectos_externos.txt, actualiza cada
 #                                       ficha y deja la tabla (markdown) en trabajo\fichas\tabla_<fecha>.md
@@ -26,6 +28,51 @@ ESTUDIO = Path(os.environ.get("ESTUDIO_BASE") or Path(__file__).resolve().parent
 def _ruta(base, p):
     p = Path(os.path.expandvars(os.path.expanduser(str(p))))
     return p if p.is_absolute() else (base / p)
+
+
+def _texto(q):
+    b = q.read_bytes()
+    return b.decode("utf-16" if b[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", errors="replace")
+
+
+def juicio_de(carpetas, ver, video):
+    """None si el último juicio de esta versión deja seguir y cita la huella de este video (o la de su par _con-subtitulos, si
+    el sello de terminar.py calza con los dos); si no, qué falta. Misma regla que revisar_juicio en puertas.py del gerente."""
+    xs = [q for c in dict.fromkeys(carpetas) if c.is_dir() for q in c.glob("juicio_*.md")
+          if re.fullmatch(rf"juicio_{re.escape(ver)}(_\d+)?\.md", q.name, re.I)]
+    if not xs:
+        return f"el juicio del juez de la {ver}"
+    q = max(xs, key=lambda x: x.stat().st_mtime)
+    lineas = [l.strip() for l in _texto(q).splitlines() if l.strip()]
+    if not lineas or lineas[0].upper() not in ("APROBADO", "OBSERVADO"):
+        return f"un juicio que deje seguir ({q.name} dice «{(lineas or ['vacío'])[0][:30]}»)"
+    shas = []
+    for l in lineas[1:]:
+        if not re.match(r"sha256\b", l, re.I):
+            break
+        m = re.fullmatch(r"sha256\s*:\s*`?([0-9a-fA-F]{8,64})`?", l, re.I)
+        if not m:
+            return f"un juicio legible ({q.name} tiene una línea sha256 mal escrita)"
+        shas.append(m.group(1).lower())
+    valen, base = [huella(video)], video.stem[: -len("_youtube")]
+    try:
+        fin = json.loads((video.parent / f"{base}_origen.json").read_text(encoding="utf-8"))["finales"]
+        par = f"{base}_con-subtitulos.mp4"
+        if fin.get(video.name) == valen[0] and fin.get(par) == huella(video.parent / par):
+            valen.append(fin[par])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None if any(h.startswith(s) for s in shas for h in valen) else f"un juicio de este video ({q.name} no cita su huella)"
+
+
+def publicado_en(ident, ver):
+    """Enlace del largo de esta versión si el calendario del gerente lo da por publicado o programado; si no, None."""
+    try:
+        es = json.loads((ESTUDIO / "gerente" / "calendario.json").read_text(encoding="utf-8-sig"))["entradas"]
+        return next(((e["estado"], e.get("enlace") or "") for e in es if e.get("video") == ident and e.get("version") == ver
+                     and e.get("tipo") == "largo" and e.get("estado") in ("programado", "publicado", "medido_48h", "medido_7d")), None)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 def ficha(carpeta):
@@ -137,10 +184,20 @@ def ficha(carpeta):
             falta.append("la miniatura")
         if len(f["render"]["shorts"]) < f["render"]["shorts_pedidos"]:
             falta.append(f"{f['render']['shorts_pedidos'] - len(f['render']['shorts'])} Shorts")
+        j = juicio_de((publicar, d / "08_PUBLICAR"), ver, yt)
+        if j:
+            falta.append(j)
+        if not f["empaque"]["publicacion_json"]:
+            falta.append("publicacion.json (agente distribuidor)")
     f["falta"] = falta
     f["avisos"] = (f["terminado"] or {}).get("recomendado_que_falta", []) if hay_render else []
     f["estado"] = ("en preparación" if not hay_render and (m["audios_de_voz"] or m["imagenes"]) else "sin material" if not hay_render
                    else "listo para aprobar" if not falta else "armado, con pendientes")
+    p = publicado_en(ident, ver)
+    if p:          # lo que quedó pendiente ya no frena nada: pasa a avisos
+        f["publicado"] = p[1]
+        f["avisos"], f["falta"] = f["avisos"] + falta, []
+        f["estado"] = "programado" if p[0] == "programado" else "publicado"
     return f
 
 

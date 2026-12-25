@@ -405,6 +405,11 @@ def pieza(pub, clave):
     sys.exit(f"No hay pieza «{clave}» en publicacion.json")
 
 
+def es_archivo_short(nombre):
+    """0.2.4: un Short termina en _9x16.mp4 o, con la tarjeta final, en _9x16_cierre.mp4 (con _vN si se rehízo el cierre)."""
+    return bool(re.search(r"_9x16(_cierre)?(_v\d+)?\.mp4$", str(nombre), re.I))
+
+
 def a_utc(fecha_local, zona):
     """Fecha local «AAAA-MM-DDTHH:MM» de la zona IANA → instante UTC. Rechaza fechas con desfase escrito (para que no
     contradigan la zona) y las horas que no existen o se repiten por el cambio de hora."""

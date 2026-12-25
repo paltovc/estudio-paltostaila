@@ -171,8 +171,54 @@ check("cambiar la configuración heredada de YouTube (idioma) invalida la aproba
 cfg["youtube"]["idioma"] = "es"; comun.escribir_estado(comun.CONFIG, cfg)
 CHK.rename(CHK.with_name("checklist_publicacion_monetizacion_v0.md"))
 c, out = correr("puertas.py", P, "--pieza", "largo")
-check("el checklist de otra versión no sirve", c == 1 and "checklist_publicacion_monetizacion_v1.md" in out, out)
+check("el checklist de otra versión no sirve", c == 1 and "falta checklist_monetizacion_v1.md" in out, out)
 CHK.with_name("checklist_publicacion_monetizacion_v0.md").rename(CHK)
+# 0.2.4: el nombre y el texto que escribe de verdad el estudio (FIN-006 y FIN-007)
+_CR = P / "08_PUBLICAR" / "checklist_monetizacion_v1.md"
+_REGLA = "# FIN-900 v1 · 7 preguntas\nRegla: un «no» en 1, 2, 4, 5 o 6 = corregir antes de publicar.\n| 1 | narrativa | **Sí** |\n"
+CHK.rename(CHK.with_name("guardado.md"))
+for _t, _ok, _que in (("**MONETIZACIÓN: OK**\n", True, "con la regla explicada y la línea OK, pasa"),
+                      ("Falta la línea MONETIZACIÓN: OK\n", False, "nombrar la línea dentro de una frase no vale"),
+                      ("MONETIZACIÓN: CORREGIR (música)\n", False, "con CORREGIR se cierra"),
+                      ("MONETIZACIÓN: OK\nMONETIZACIÓN: CORREGIR\n", False, "dos veredictos distintos cierran"),
+                      ("MONETIZACIÓN: OK\nVeredicto: corregir antes de publicar\n", False, "un veredicto de corregir cierra"),
+                      ("MONETIZACIÓN: OK\n1. MONETIZACIÓN: CORREGIR (música)\n", False, "un CORREGIR numerado también cierra"),
+                      ("MONETIZACIÓN: OK\n`MONETIZACIÓN : CORREGIR`\n", False, "entre comillas invertidas y con espacio también cierra"),
+                      ("MONETIZACIÓN: OK salvo la música\n", False, "OK con peros no vale"),
+                      ("MONETIZACIÓN: OK o MONETIZACIÓN: CORREGIR (<qué>)\n", False, "la plantilla sin llenar no vale"),
+                      ("MONETIZACIÓN: OKAY\n", False, "OKAY no vale (y no se cae)"),
+                      ("- [ ] MONETIZACIÓN: OK\n", False, "una casilla sin marcar no vale"),
+                      ("- [x] **MONETIZACIÓN:** OK\n", True, "una casilla marcada con negrita pasa"),
+                      ("MONETIZACIÓN: OK\nRegla 5 (música): corregir antes de publicar\n", False, "solo «Regla:» explica la regla"),
+                      ("", False, "sin la línea se cierra")):
+    _CR.write_text(_REGLA + _t, encoding="utf-8")
+    c, out = correr("puertas.py", P, "--pieza", "largo")
+    check(f"checklist_monetizacion_<v>.md: {_que}", (c == 0) is _ok, out)
+_C2 = _CR.with_name("checklist_monetizacion_v1_2.md")
+for _a, _b, _ok in (("CORREGIR", "OK", True), ("OK", "CORREGIR", False)):
+    _CR.write_text(f"MONETIZACIÓN: {_a}\n", encoding="utf-8"); time.sleep(0.05)
+    _C2.write_text(f"MONETIZACIÓN: {_b}\n", encoding="utf-8")
+    c, out = correr("puertas.py", P, "--pieza", "largo")
+    check(f"checklist: manda la revisión más reciente ({_a} y después {_b})", (c == 0) is _ok, out)
+_C2.unlink()
+_CR.write_text(_REGLA + "MONETIZACIÓN: CORREGIR\n", encoding="utf-8")
+CHK.with_name("guardado.md").rename(CHK)
+c, out = correr("puertas.py", P, "--pieza", "largo")
+check("con los dos checklists, uno en CORREGIR cierra aunque el otro diga OK", c == 1 and "CORREGIR" in out, out)
+_CR.unlink()
+for _n, _ok in (("A_v1_short-x_9x16.mp4", True), ("A_v1_short-x_9x16_cierre.mp4", True), ("A_v1_short-x_9x16_cierre_v2.mp4", True),
+                ("A_v1_youtube.mp4", False), ("A_v1_short-x_9x16_cierre_anterior-20261209.mp4", False), ("A_v1_short-x_9x16_celu.mp4", False)):
+    check(f"es_archivo_short: {_n} → {_ok}", comun.es_archivo_short(_n) is _ok)
+for _cambio, _busca in (({"descripcion": "Mira [ENLACE FIN-003]"}, "hueco sin completar"), ({"categoria": "Educación"}, "número de YouTube"),
+                        ({"descripcion": "Ver [ENLACE_VIDEO]"}, "hueco"), ({"titulo": "{ENLACE}"}, "hueco"), ({"descripcion": "[TODO]"}, "hueco"),
+                        ({"publicidad_pagada": "no"}, "true o false")):
+    _m = json.loads(json.dumps(PUB)); _m["piezas"][0].update(_cambio); escribir_pub(_m)
+    c, out = correr("validar.py", P)
+    check(f"validar rechaza {list(_cambio)[0]} = {list(_cambio.values())[0]!r}", c == 1 and _busca in out, out)
+_m = json.loads(json.dumps(PUB)); _m["piezas"][0].update({"descripcion": "Datos [OCDE, 2023], [1] y [Link en la bio]", "categoria": "27"}); escribir_pub(_m)
+c, out = correr("validar.py", P)
+check("validar acepta corchetes que no son huecos y la categoría 27", c == 0, out)
+escribir_pub(PUB)
 EV.rename(P / "06_RECETA" / "evaluacion_FIN-900_v10_con-subtitulos.json")
 c, out = correr("puertas.py", P, "--pieza", "largo")
 check("la evaluación de otra versión (v10) no sirve para la v1", c == 1 and "falta 06_RECETA" in out, out)
@@ -392,6 +438,7 @@ r = yt_api.subir(P, "largo", simular=True)
 check("simulación: privado y SIN fecha en el envío; la fecha va al final (nivel 2)",
       r and r["body"]["status"]["privacyStatus"] == "private" and "publishAt" not in r["body"]["status"]
       and str(r["publishAt"]).endswith("Z") and r["body"]["status"]["containsSyntheticMedia"] is False)
+check("0.2.4: la publicidad pagada se declara siempre (no, si no se dice)", r["body"]["paidProductPlacementDetails"] == {"hasPaidProductPlacement": False})
 check("otro canal conectado: no se sube", yt_api.subir(P, "largo", yt=FakeYT(canal="UC_OTRO"), media=Medio) is None)
 yt = FakeYT()
 r = yt_api.subir(P, "largo", yt=yt, media=Medio)

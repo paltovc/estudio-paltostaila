@@ -331,6 +331,16 @@ def buscar(pals, frase):
     raise ValueError(f"No encontre la frase en la transcripcion: {frase}")
 
 
+def tramo_vertical(pr, pals, v):
+    """(0.16.6) Inicio y fin, en segundos del video largo, de un corte de "vertical" (lo usan vertical.py y evaluar.py)."""
+    t0 = float(v["desde_s"]) if "desde_s" in v else buscar(pals, v["desde"]) - 0.15
+    if "hasta_s" in v:
+        t1 = float(v["hasta_s"])
+    else:
+        t1 = buscar(pals, v["hasta"]) - 0.3 if v.get("hasta") else pr.duracion()
+    return t0, t1
+
+
 def cues(segs, max_chars=80):
     out = []
     for s in segs:

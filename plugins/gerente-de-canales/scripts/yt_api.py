@@ -125,7 +125,9 @@ def cuerpo(pub, x, d, cfg):
         sn["tags"] = x["etiquetas"]
     programar = nivel(cfg) == 2 and not yc.get("forzar_privado")
     fecha = a_utc(d["fecha"], d["zona"]).strftime("%Y-%m-%dT%H:%M:%S.000Z") if programar else None
-    return {"snippet": sn, "status": st}, fecha
+    # 0.2.4: desde el 16-11-2026 YouTube ya no supone «sin publicidad pagada» si no se declara: se declara siempre
+    pp = {"hasPaidProductPlacement": bool(x.get("publicidad_pagada", False))}
+    return {"snippet": sn, "status": st, "paidProductPlacementDetails": pp}, fecha
 
 
 NOMBRE_PISTA = {"es": "Español", "en": "English", "pt": "Português"}
@@ -240,7 +242,7 @@ def subir(pdir, clave, simular=False, yt=None, media=_media, ahora=None):
         try:
             m = media(copias["archivo"], chunksize=8 * 1024 * 1024, resumable=True, mimetype="video/*")
             medios.append(m)
-            req = yt.videos().insert(part="snippet,status", body=body, notifySubscribers=yc.get("notificar", True),
+            req = yt.videos().insert(part="snippet,status,paidProductPlacementDetails", body=body, notifySubscribers=yc.get("notificar", True),
                                      media_body=m)
             resp, t0 = None, time.time()
             while resp is None:

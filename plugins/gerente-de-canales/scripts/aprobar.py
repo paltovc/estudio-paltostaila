@@ -67,7 +67,8 @@ def tabla(pdir, pub, claves):
         L += [f"## {x['clave']} ({x['tipo']}) · huella **{hp[:8]}**", "",
               f"- Archivo: `{x['archivo']}` (sha {huella(ruta_segura(pdir, x['archivo']))[:8]})",
               f"- Miniatura: `{x.get('miniatura', '—')}` · Subtítulos: `{x.get('subtitulos', '—')}` · Lista: {x.get('lista', '—')}",
-              f"- IA realista: {'sí (se marca la etiqueta)' if x['ia_realista'] else 'no'} · Para niños: {'sí' if x['para_ninos'] else 'no'}",
+              f"- IA realista: {'sí (se marca la etiqueta)' if x['ia_realista'] else 'no'} · Para niños: {'sí' if x['para_ninos'] else 'no'}"
+              f" · Promoción pagada: {'sí (se declara)' if x.get('publicidad_pagada') else 'no'}",
               f"- Etiquetas: {', '.join(x.get('etiquetas', [])) or '—'}"]
         L += lineas_evaluacion(pdir, pub, x, cfg, ml) + [""]
         redes = [d["red"] for d in x["destinos"]]

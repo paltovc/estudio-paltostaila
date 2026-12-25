@@ -17,7 +17,7 @@ from comun import carpeta_publicar
 # muestra el tipo de video y los pesos con que se evaluó (M3). calendario.py hoja corre estas mismas puertas (M1).
 import datetime as dt, re, sys
 from pathlib import Path
-from comun import (APROBACIONES, a_utc, ahora_utc, canal_cfg, config, contexto, huella, huella_pieza, leer_json,
+from comun import (APROBACIONES, a_utc, ahora_utc, canal_cfg, config, contexto, es_archivo_short, huella, huella_pieza, leer_json,
                    modo_lanzamiento, nivel, numero_version, opt, p, proyecto_dir, registro, ruta_segura, ultimo_estado,
                    ya_enviado)
 from validar import validar
@@ -165,6 +165,41 @@ def aceptacion_vale(a, info):
     ac = (a or {}).get("aceptacion_nota")
     return (isinstance(ac, dict) and bool(ac.get("motivo")) and ac.get("sha256_evaluado") == info.get("sha256_evaluado")
             and ac.get("nota") == info.get("nota") and ac.get("clase") == info.get("clase"))
+
+
+def _veredicto_checklist(q):
+    """None si el archivo tiene su línea propia «MONETIZACIÓN: OK» (exacta) y nada que la contradiga; si no, el motivo."""
+    con_ok = False
+    for cruda in q.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        l = re.sub(r"^[\s>#|_-]+|[\s|_]+$", "", re.sub(r"[*`]", "", cruda))
+        vacia = re.match(r"\[ \]\s*", l)
+        l = re.sub(r"^\[[ xX✓]\]\s*", "", l)
+        for m in re.finditer(r"MONETIZACI[ÓO]N\s*:\s*", l, re.I):
+            valor = l[m.end():]
+            if m.start() == 0:                     # línea propia: solo vale OK, sin peros
+                if vacia or not re.fullmatch(r"OK\.?", valor, re.I):
+                    return f"{q.name} dice «{l[:70]}»" + (" sin marcar" if vacia else "")
+                con_ok = True
+            elif not re.match(r"OK\b", valor, re.I):   # nombrada dentro de otra línea con un veredicto distinto
+                return f"{q.name} dice «{l[:70]}»"
+        if "corregir antes de publicar" in l.lower() and not re.match(r"regla\s*:", l, re.I):
+            return f"{q.name} dice «corregir antes de publicar»"
+    return None if con_ok else f"{q.name} no tiene la línea propia «MONETIZACIÓN: OK»"
+
+
+def revisar_checklist(pdir, version):
+    """0.2.4: checklist_monetizacion_<v>.md (el nombre que escribe el estudio) o checklist_publicacion_monetizacion_<v>.md (el
+    de antes). Una revisión nueva de la misma versión va con _2, _3… y manda la más reciente; si están los dos nombres, los
+    dos tienen que pasar. «corregir antes de publicar» cierra, salvo en la línea «Regla: …» que explica la regla."""
+    pub, xs = carpeta_publicar(pdir), []
+    for nombre in ("checklist_monetizacion", "checklist_publicacion_monetizacion"):
+        ys = [q for q in pub.glob(f"{nombre}_*.md") if re.fullmatch(rf"{nombre}_{re.escape(str(version))}(_\d+)?\.md", q.name, re.I)]
+        if ys:
+            xs.append(max(ys, key=lambda q: q.stat().st_mtime))
+    if not xs:
+        return False, f"falta checklist_monetizacion_{version}.md con la línea «MONETIZACIÓN: OK»"
+    mal = next((m for m in map(_veredicto_checklist, xs) if m), None)
+    return (False, mal) if mal else (True, " y ".join(q.name for q in xs))
 
 
 VEREDICTOS = ("APROBADO", "OBSERVADO", "RECHAZADO")
@@ -350,16 +385,13 @@ def revisar(pdir, clave, red=None, ahora=None, revisar_enlace=None, huella_enlac
     arch = ruta_segura(pdir, x["archivo"])
     ok, det, sellados, carp = revisar_terminado(pdir, pub["id"], pub["version"], [arch])
     R.append(("terminado.py del mismo video: lo obligatorio en ✓", ok, det))
-    chk = carpeta_publicar(pdir) / f"checklist_publicacion_monetizacion_{pub['version']}.md"
-    txt = chk.read_text(encoding="utf-8-sig") if chk.is_file() else ""
-    ok = bool(txt) and re.search(r"MONETIZACI[ÓO]N:\s*OK", txt, re.I) and "corregir antes de publicar" not in txt.lower()
-    R.append((f"checklist de monetización de la {pub['version']} con «MONETIZACIÓN: OK»", bool(ok),
-              chk.name if ok else f"falta {chk.name} con la línea «MONETIZACIÓN: OK» (o dice «corregir antes de publicar»)"))
-    es_short = arch.name.lower().endswith("_9x16.mp4")
+    ok, det = revisar_checklist(pdir, pub["version"])
+    R.append((f"checklist de monetización de la {pub['version']} con «MONETIZACIÓN: OK»", ok, det))
+    es_short = es_archivo_short(arch.name)
     es_largo = arch.stem.lower().endswith(("_youtube", "_con-subtitulos"))
     calza = es_short if x["tipo"] == "short" else (es_largo and not es_short)
     R.append((f"{clave}: el tipo «{x['tipo']}» calza con el archivo", calza,
-              arch.name if calza else f"{arch.name}: un Short termina en _9x16.mp4 y un largo en _youtube.mp4 o "
+              arch.name if calza else f"{arch.name}: un Short termina en _9x16.mp4 (o _9x16_cierre.mp4) y un largo en _youtube.mp4 o "
               "_con-subtitulos.mp4 (el tipo decide la nota mínima: no se cambia a mano)"))
     filas = registro()
     sha = huella(arch)

@@ -30,7 +30,9 @@ Se arma con lo que dejó el estudio: los archivos de `07_RENDER` (o `07_RENDER_E
 - Para no repetir el mismo contenido el mismo día en todas las redes, conviene separar las fechas uno o dos días.
 - `publicacion.json` es la única fuente de las fechas. El calendario se pone al día con `calendario.py importar`. Si cambia una fecha, la aprobación de esa pieza deja de valer y hay que preguntar de nuevo.
 - Rutas por red: YouTube `api` o `manual`; TikTok `metricool` o `manual`; Instagram `metricool`, `vidiq` o `manual`.
-- Checklist de monetización: el distribuidor lee las 7 respuestas del checklist del publicador y, si todas están bien, escribe un archivo nuevo, `checklist_publicacion_monetizacion_<v>.md`, con las respuestas y la línea `MONETIZACIÓN: OK`. Si alguna está mal, no escribe esa línea y se lo cuenta a Patricio.
+- Checklist de monetización: `checklist_monetizacion_<v>.md`, de control de calidad, con las 7 respuestas y la línea `MONETIZACIÓN: OK` o `MONETIZACIÓN: CORREGIR`. Uno por versión.
+- `publicidad_pagada` (true/false; si falta, no) se declara siempre en la ruta `api`. `categoria` es el número de YouTube (27 = Educación). Un hueco como `[ENLACE FIN-003]` en título, descripción, textos o comentario no pasa `validar.py`.
+- Un Short es `_9x16.mp4` o, con tarjeta final, `_9x16_cierre.mp4`: se sube, se evalúa y se juzga ese mismo archivo.
 
 ## 2. Revisar, calendario y aprobación
 

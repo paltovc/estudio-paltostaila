@@ -444,6 +444,53 @@ for _tv in _ns["PESOS_POR_TIPO"]:
 if _ns["pesos_de_tipo"](None)[1] != _ns["PESOS_POR_TIPO"]["narrado"] or _ns["pesos_de_tipo"](None)[2]:
     sys.exit("evaluar.py: sin tipo_video los pesos tenían que ser exactamente los de siempre")
 print("OK   evaluar.py: el tipo de video no baja el peso de riesgos (piso) y sin tipo_video nada cambia")
+# 0.16.6: un Short se mide con SU tramo, el motor pone el cierre y cadena.py deja la nota del archivo que se sube
+_pjt = (carpeta / "proyecto.json").read_text(encoding="utf-8"); _pjs = json.loads(_pjt)
+(carpeta / "02_VOZ_CIERRE").mkdir()
+subprocess.run([str(FFMPEG), "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=330:d=1.5", "-map_metadata", "-1", carpeta / "02_VOZ_CIERRE" / "cierre.wav"], check=True)
+_pjs["vertical"] = [{"nombre": "Short_Tramo", "desde": "Si ves este video", "titulo": "¿Funciona\\Nel motor?"}]
+_pjs["vertical_cierre"] = {"voz": "02_VOZ_CIERRE/no_existe.wav", "grande": "En el canal"}
+(carpeta / "proyecto.json").write_text(json.dumps(_pjs, ensure_ascii=False, indent=2), encoding="utf-8")
+paso_falla("no encuentro la voz del cierre", "vertical.py", str(carpeta))
+_pjs["vertical_cierre"]["voz"] = "02_VOZ_CIERRE/cierre.wav"
+(carpeta / "proyecto.json").write_text(json.dumps(_pjs, ensure_ascii=False, indent=2), encoding="utf-8")
+paso("vertical.py", str(carpeta))
+_sb, _sc = (carpeta / "07_RENDER" / f"VideoPrueba_v1_short-tramo_9x16{x}.mp4" for x in ("", "_cierre"))
+if abs(_es.duracion_medio(_sc) - _es.duracion_medio(_sb) - 2.45) > 0.2 or metadatos_personales(_sc) or _es.formato_plataformas(_sc) or _es.listas_de_edicion(_sc):
+    sys.exit(f"el Short con cierre salió mal: {_es.duracion_medio(_sb)} {_es.duracion_medio(_sc)} {_es.formato_plataformas(_sc)} {_es.listas_de_edicion(_sc)}. Carpeta: {carpeta}")
+paso("evaluar.py", str(carpeta), "--video", str(_sc))
+_es1 = json.loads((carpeta / "06_RECETA" / "evaluacion_VideoPrueba_v1_short-tramo_9x16_cierre.json").read_text(encoding="utf-8"))
+_me = _es1["medidas"]
+if not _me["primera_frase"].startswith("Si ves") or _me["primera_palabra_s"] > 0.5 or _me["palabras_por_minuto"] > 150 \
+        or not _me["cierre_con_accion"] or _me["titulo"] != "¿Funciona el motor?" or _es1["tramo"]["corte"] != "Short_Tramo":
+    sys.exit(f"evaluar.py midió el Short con la voz de otro tramo: {_es1['tramo']} {_me}")
+_mal = json.loads((carpeta / "proyecto.json").read_text(encoding="utf-8")); _bien = json.dumps(_mal, ensure_ascii=False)
+_mal["vertical"][0]["desde"] = "Gracias"; (carpeta / "proyecto.json").write_text(json.dumps(_mal, ensure_ascii=False), encoding="utf-8")
+paso_falla("no dura lo que dice su corte", "evaluar.py", str(carpeta), "--video", str(_sc))
+_mal["vertical"][0].update(desde_s=0, hasta_s=178.5); (carpeta / "proyecto.json").write_text(json.dumps(_mal, ensure_ascii=False), encoding="utf-8")
+paso_falla("con el cierre", "vertical.py", str(carpeta))
+_mal = json.loads(_bien); _mal["vertical"][0]["cierre"] = False
+(carpeta / "proyecto.json").write_text(json.dumps(_mal, ensure_ascii=False), encoding="utf-8")
+paso("vertical.py", str(carpeta))
+if _sc.exists() or not list((carpeta / "07_RENDER").glob("*_cierre_anterior-*.mp4")):
+    sys.exit(f"al rehacer el Short, el cierre viejo tenía que quedar apartado. Carpeta: {carpeta}")
+import cierre as _ci
+_rara = carpeta / "07_RENDER" / "Pato's video, parte [1]_9x16.mp4"; shutil.copy2(_sb, _rara)
+_pc = _es.Proyecto(carpeta); _ci.poner(_pc, _rara, {"voz": "02_VOZ_CIERRE/cierre.wav", "grande": "Ñandú"})
+for _q in (carpeta / "07_RENDER").glob("Pato's*"):
+    _q.unlink()
+(carpeta / "proyecto.json").write_text(_bien, encoding="utf-8")
+_aj2 = carpeta / "07_RENDER" / "ajeno_9x16.mp4"
+subprocess.run([str(FFMPEG), "-v", "error", "-y", "-t", "1", "-i", _sb, "-map_metadata", "-1", _aj2], check=True)
+paso_falla("no sé qué tramo", "evaluar.py", str(carpeta), "--video", str(_aj2)); _aj2.unlink()
+import re as _re9, ast as _ast9
+_cad = (AQUI / "cadena.py").read_text(encoding="utf-8")
+assert "_cierre' if config_cierre" in _cad, "cadena.py tenía que evaluar el Short con cierre"
+print("OK   Shorts: cierre del motor, nota con su propio tramo y negativa si no se sabe el tramo")
+for _q in (carpeta / "07_RENDER").glob("VideoPrueba_v1_short-tramo*"):
+    _q.unlink()
+shutil.rmtree(carpeta / "02_VOZ_CIERRE")
+(carpeta / "proyecto.json").write_text(_pjt, encoding="utf-8")
 _f1 = paso("ficha.py", str(carpeta))
 _fj = json.loads((carpeta / "ficha.json").read_text(encoding="utf-8"))
 if (_fj["estado"] != "armado, con pendientes" or "la evaluación" not in _fj["falta"] or not _fj["terminado"]["si"]
@@ -462,6 +509,15 @@ def _ev(nota, clase, sha=True, texto=None):
                     **({"sha256": _h2.sha256(_cs.read_bytes()).hexdigest()} if sha else {})}), encoding="utf-8")
     return _fi.ficha(carpeta)
 _r = _ev(8.4, "A")
+assert _r["estado"] != "listo para aprobar" and any("juicio" in x for x in _r["falta"]) and any("publicacion.json" in x for x in _r["falta"]), \
+    f"sin juicio ni publicacion.json no puede quedar listo: {_r['falta']}"
+_pb8, _ytj = carpeta / "08_PUBLICAR", carpeta / "07_RENDER" / "VideoPrueba_v1_youtube.mp4"
+(_pb8 / "publicacion.json").write_text("{}", encoding="utf-8")
+for _txt, _que in (("OBSERVADO\nsha256: " + "0" * 64, "no cita su huella"), ("RECHAZADO\nsha256: " + _es.huella(_ytj), "RECHAZADO")):
+    (_pb8 / "juicio_v1.md").write_text(_txt + "\n", encoding="utf-8")
+    assert any(_que in x for x in _fi.ficha(carpeta)["falta"]), (_que, _fi.ficha(carpeta)["falta"])
+(_pb8 / "juicio_v1.md").write_text(f"OBSERVADO\nsha256: {_es.huella(_ytj)}\n", encoding="utf-8")
+_r = _ev(8.4, "A")
 assert _r["estado"] == "listo para aprobar" and not _r["falta"], f"con todo comprobado debía quedar listo: {_r['falta']}"
 assert _ev(3.1, "C")["estado"] != "listo para aprobar", "una nota 3,1 clase C no puede quedar «listo para aprobar»"
 assert _ev(8.4, "A", sha=False)["estado"] != "listo para aprobar", "una evaluación sin huella no cuenta como comprobada"
@@ -475,6 +531,13 @@ assert _r["estado"] != "listo para aprobar" and any("cambió después de termina
     f"si el video cambia después de terminado.py, la ficha no puede decir listo: {_r['falta']}"
 _yt0.write_bytes(_b0)
 assert _fi.ficha(carpeta)["estado"] == "listo para aprobar"
+_eb0 = _fi.ESTUDIO; _fi.ESTUDIO = carpeta.parent / "base_pub"; (_fi.ESTUDIO / "gerente").mkdir(parents=True)
+(_fi.ESTUDIO / "gerente" / "calendario.json").write_text(json.dumps({"entradas": [{"video": _r["id"], "version": _r["version"], "tipo": "largo",
+    "estado": "medido_7d", "enlace": "https://youtu.be/x"}]}), encoding="utf-8")
+(_pb8 / "juicio_v1.md").unlink()
+_r = _fi.ficha(carpeta)
+assert _r["estado"] == "publicado" and not _r["falta"] and any("juicio" in x for x in _r["avisos"]), _r["estado"]
+_fi.ESTUDIO = _eb0; (_pb8 / "publicacion.json").unlink()
 _evp.unlink(); (carpeta / "08_PUBLICAR" / "x_miniatura_1.png").unlink()
 _aj = carpeta / "ficha.json"; _mio = _aj.read_text(encoding="utf-8")
 _aj.write_text('{"personaje": "ficha ajena"}', encoding="utf-8")

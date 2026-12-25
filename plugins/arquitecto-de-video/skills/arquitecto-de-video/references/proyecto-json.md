@@ -70,8 +70,9 @@ Notas:
 - `planos_sobre_clip` (por defecto true): en escenas con planos, el clip sigue corriendo bajo los planos cerrados.
 - `clips_plan`: escenas que deberían llevar clip de Flow según el plan de movimiento; la revisión avisa las que todavía no tienen clip.
 - `video.calidad`: "720p", "1080p", "1440p" o "4k" (reemplaza ancho y alto; si el video es vertical, los da vuelta).
-- `vertical`: `desde`/`hasta` por frase o `desde_s`/`hasta_s` por segundo (los escribe `cortos.py`); `modo` "marco" o "recorte" con `centro_x` de 0 a 1.
+- `vertical`: `desde`/`hasta` por frase o `desde_s`/`hasta_s` por segundo (los escribe `cortos.py`); `titulo_publicacion` = título con que se sube (lo usa el evaluador); `cierre` = igual que `vertical_cierre`, solo para ese corte (`false` = sin cierre); `modo` "marco" o "recorte" con `centro_x` de 0 a 1.
 - `estilo` de un rótulo: sin estilo = caja azul arriba a la izquierda; `"pregunta"` = arriba al centro (también si el texto chico empieza con PREGUNTA); `"definicion"` = caja clara arriba a la derecha.
+- `vertical_cierre` (0.16.6): `{"voz": "02_VOZ_CIERRE/cierre.wav", "chico": "VIDEO COMPLETO", "grande": "Los 5 pasos\\Nen el canal"}`. `vertical.py` deja además `<short>_9x16_cierre.mp4`, que es el que se sube. La voz va en su propia carpeta, nunca en `02_VOZ`.
 - Video vertical como formato principal: `"video": {"ancho": 1080, "alto": 1920}`; subtítulos y rótulos se escalan solos, pero revisar los encuadres de los planos.
 
 
